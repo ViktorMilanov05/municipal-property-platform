@@ -1,0 +1,17 @@
+{
+  "name": "municipal-property-server",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch --env-file-if-exists=.env src/demoServer.js",
+    "start": "node --env-file-if-exists=.env src/demoServer.js",
+    "seed": "node --env-file-if-exists=.env src/seed/runSeed.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^5.1.0",
+    "mongoose": "^8.19.1",
+    "multer": "^2.0.2"
+  }
+}

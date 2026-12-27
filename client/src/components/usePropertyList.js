@@ -1,0 +1,34 @@
+import { useEffect, useState } from 'react';
+import { catalogApi } from '../api/catalogApi';
+import { emptyFilters } from './PropertyFilters';
+export function usePropertyList(staff = false) {
+  const [filters, setFilters] = useState({ ...emptyFilters });
+  const [applied, setApplied] = useState({ ...emptyFilters });
+  const [page, setPage] = useState(1);
+  const [revision, setRevision] = useState(0);
+  const [categories, setCategories] = useState([]);
+  const [data, setData] = useState({ items: [], total: 0, totalPages: 0 });
+  const [error, setError] = useState('');
+  const [categoryError, setCategoryError] = useState('');
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    const controller = new AbortController();
+    catalogApi.categories(controller.signal).then(setCategories).catch(e => { if (e.name !== 'AbortError') setCategoryError(e.message); });
+    return () => controller.abort();
+  }, []);
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true); setError('');
+    catalogApi.properties({ ...applied, page, limit: 12 }, { staff, signal: controller.signal }).then(result => {
+      if (controller.signal.aborted) return;
+      if (page > 1 && page > result.totalPages) setPage(Math.max(1, result.totalPages));
+      else setData(result);
+    }).catch(e => { if (e.name !== 'AbortError') setError(e.message); }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [applied, page, revision, staff]);
+  function changeFilters(value, submit = false) {
+    setFilters(value);
+    if (submit) { setApplied({ ...value }); setPage(1); }
+  }
+  return { filters, changeFilters, categories, data, error: error || categoryError, loading, page, setPage, reload: () => setRevision(x => x + 1) };
+}
