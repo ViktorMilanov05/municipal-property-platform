@@ -1,6 +1,6 @@
 # Municipal Properties API
 
-[System overview and setup](../README.md) · [Authentication](#accounts-and-sessions) · [Users](#users) · [Categories](#categories) · [Properties](#properties) · [Favourites and applications](#favourites-and-applications) · [Contracts and payments](#contracts-and-payments) · [Statistics](#statistics) · [Health checks](#health-checks) · [Errors](#errors) · [Rate limits](#rate-limits)
+[System overview and setup](../README.md) · [Authentication](#accounts-and-sessions) · [Users](#users) · [Categories](#categories) · [Properties](#properties) · [Favourites and applications](#favourites-and-applications) · [Application review and auctions](#application-review-and-auctions) · [Contracts and payments](#contracts-and-payments) · [Statistics](#statistics) · [Health checks](#health-checks) · [Errors](#errors) · [Rate limits](#rate-limits)
 
 The Express server hosts the React app and API on the same origin. Use `http://127.0.0.1:15050` with local Kubernetes or `http://127.0.0.1:5050` with Docker Compose. The tables include the full path of each endpoint. Replace parameters such as `:id` with actual values.
 
@@ -224,7 +224,51 @@ An application contains `_id`, `type`, `message`, `status`, `property`, `documen
 - A second active application for the same property returns `409 ALREADY_APPLIED`. A partial unique index enforces this for `submitted`, `under_review` and `auction`.
 - An application holds up to five PDFs of 10 MiB each. Later uploads return `409`.
 
-**For the review module:** add staff routes to [applications.js](../server/src/routes/applications.js) below `/mine`. With every decision, set `status` and append `{ status, officer, note }` to `history`.
+## Application review and auctions
+
+All endpoints require a staff or admin JWT.
+
+| Method and path | Input | Success and effect |
+| --- | --- | --- |
+| `GET /api/applications` | Optional `status`, `type`, `property`, `page` and `limit` (1–100, default 20) | `200`. Returns `items`, `page`, `limit`, `total` and `totalPages`, newest first. |
+| `GET /api/applications/:id` | Application ID | `200`. Adds the auction ID or `null`. |
+| `PATCH /api/applications/:id/status` | JSON `status` and `note` | `200`. Saves the decision and emails the applicant. |
+| `POST /api/auctions` | JSON `property`, `startingPriceMinor`, `deadline` and `applications` | `201`. Reserves the property and moves 2–50 applications to `auction`. |
+| `GET /api/auctions` | None | `200`. Returns an array of auctions, newest first. |
+| `GET /api/auctions/:id` | Auction ID | `200`. Returns the auction and its participants. |
+| `PATCH /api/auctions/:id/winner` | JSON `applicationId` and optional `note` | `200`. Approves the winner and rejects the other participants. |
+
+Staff responses add `applicant` and the `officer` name in each history entry. Write responses include `notificationSent`. A mail failure leaves the saved decision in place.
+
+| Current status | Allowed next status |
+| --- | --- |
+| `submitted` | `under_review` |
+| `under_review` | `approved`, `rejected` with a required `note`, or `auction` through `POST /api/auctions` |
+| `auction` | `approved` or `rejected` through the auction result |
+
+Approval and opening an auction atomically change the property from `available` to `in_procedure`. Only one procedure can hold a property.
+
+```json
+{
+  "property": "<property-id>",
+  "startingPriceMinor": 50000,
+  "deadline": "2027-01-20T15:00:00Z",
+  "applications": ["<application-id>", "<application-id>"]
+}
+```
+
+An auction is `open` until its deadline, then `awaiting_result`, and `closed` once it has a winner. Bidding happens outside the portal. The first winner is final. Repeating the same winner completes an interrupted request.
+
+| Code | Meaning |
+| --- | --- |
+| `403 OWN_APPLICATION` | The officer is an applicant in this procedure. |
+| `409 INVALID_TRANSITION` | The current status does not allow this action. |
+| `409 APPLICATION_CONFLICT` | The application changed during the request. |
+| `409 PROPERTY_UNAVAILABLE` | Another procedure holds the property. |
+| `409 INVALID_PARTICIPANTS` | A participant is not under review for this property. |
+| `409 AUCTION_OPEN` | The deadline has not passed. |
+| `409 AUCTION_CLOSED` | A different winner was already recorded. |
+| `400 NOT_A_PARTICIPANT` | The winner is not in this auction. |
 
 ## Contracts and payments
 
@@ -240,7 +284,7 @@ Staff includes administrators. Money fields ending in `Minor` contain integer eu
 | `GET /api/contracts/:id` | Owner or staff | Summary plus payments and receipt history. A missing or foreign contract returns `404`. |
 | `PATCH /api/contracts/:id/payments/:paymentId` | Staff | Records money already received against one installment and returns the updated contract. |
 
-The review module can link to `/staff/contracts/new?applicationId=<id>` after approving the application and reserving the property as `in_procedure`. Treat approval as final. The server reads ownership from the application and requires the same type on the property. The contract, installments and property status are saved in one versioned property update. Catalog responses exclude contracts. A second signing attempt returns `409`. The mail service runs after saving, and a delivery failure sets `notificationSent` to false.
+The review screens link to `/staff/contracts/new?applicationId=<id>` after approval. Treat approval as final. The server reads ownership from the application and requires the same type on the property. The contract, installments and property status are saved in one versioned property update. Catalog responses exclude contracts. A second signing attempt returns `409`. The mail service runs after saving, and a delivery failure sets `notificationSent` to false.
 
 Use the same JSON for preview and creation. A rental with three €100 installments looks like this.
 
@@ -359,7 +403,7 @@ Mount routers in [app.js](../server/src/app.js) before the API fallback. Use `al
 
 Use `request` from the [shared client](../client/src/api/client.js). Its paths start after `/api`, for example `request('/users/' + id)`.
 
-The application review module can use the [shared mail service](../server/src/services/mail.js) after saving a decision. Read the recipient from the verified profile.
+Application review and auctions use the [shared mail service](../server/src/services/mail.js) after saving a decision.
 
 ```js
 await req.app.locals.sendMail({

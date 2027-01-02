@@ -27,5 +27,7 @@ schema.index({ applicant: 1, property: 1 }, {
   unique: true, partialFilterExpression: { status: { $in: ACTIVE_STATUSES } }
 });
 schema.index({ applicant: 1, createdAt: -1 });
+schema.index({ status: 1, createdAt: -1 });
+schema.index({ property: 1, createdAt: -1 });
 
 export default mongoose.model('Application', schema);

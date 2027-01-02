@@ -1,11 +1,13 @@
 import { Router } from 'express';
 import mongoose from 'mongoose';
 import Application from '../models/Application.js';
+import Auction from '../models/Auction.js';
 import Property from '../models/Property.js';
 import { allow, limit } from '../middleware/security.js';
 import { HttpError, requireId } from '../services/catalogValidation.js';
 import { createFileStorage, receiveFile, sendStoredFile } from '../services/fileStorage.js';
-import { applicationInput, parse } from '../services/validation.js';
+import { decide, notifyApplicant } from '../services/review.js';
+import { applicationInput, applicationPage, decisionInput, parse } from '../services/validation.js';
 
 const MAX_DOCUMENTS = 5;
 const notFound = () => new HttpError(404, 'Application not found.', 'NOT_FOUND');
@@ -87,14 +89,58 @@ export function readDocument(storage) {
   };
 }
 
-// Staff routes for review belong here as well. Keep /mine above any /:id route.
+const forStaff = query => withProperty(query).populate([
+  { path: 'applicant', select: 'name email' }, { path: 'history.officer', select: 'name' }
+]);
+
+export function staffApplicationDto(a) {
+  return {
+    ...applicationDto(a),
+    applicant: a.applicant && { _id: String(a.applicant._id), name: a.applicant.name, email: a.applicant.email },
+    history: a.history.map(({ status, date, note, officer }) => ({ status, date, note, officer: officer?.name ?? null }))
+  };
+}
+
+export async function listApplications(req, res) {
+  const { page, limit: size, ...filter } = parse(applicationPage, req.query);
+  const [items, total] = await Promise.all([
+    forStaff(Application.find(filter).sort({ createdAt: -1, _id: -1 }).skip((page - 1) * size).limit(size)),
+    Application.countDocuments(filter)
+  ]);
+  res.json({ items: items.map(staffApplicationDto), page, limit: size, total, totalPages: Math.ceil(total / size) });
+}
+
+async function staffDetails(id) {
+  const [application, auction] = await Promise.all([
+    forStaff(Application.findById(id)), Auction.findOne({ applications: id }).select('_id')
+  ]);
+  if (!application) throw notFound();
+  return { ...staffApplicationDto(application), auction: auction ? String(auction._id) : null };
+}
+
+export async function getApplication(req, res) {
+  res.json(await staffDetails(requireId(req.params.id)));
+}
+
+export async function changeStatus(req, res) {
+  const id = requireId(req.params.id);
+  const updated = await decide(id, parse(decisionInput, req.body), req.user.id);
+  const notificationSent = await notifyApplicant(req.app.locals.sendMail, updated);
+  res.json({ ...await staffDetails(id), notificationSent });
+}
+
+// Keep /mine above any /:id route.
 export function applicationsRouter(sessions, uploadDir) {
   const router = Router();
   const storage = createFileStorage(uploadDir);
   const citizen = allow(sessions.authenticate, 'citizen');
+  const staff = allow(sessions.authenticate, 'staff', 'admin');
   const perUser = { keyGenerator: req => req.user.id };
   router.post('/', citizen, limit(20, 15, perUser), submitApplication);
   router.get('/mine', citizen, listOwnApplications);
+  router.get('/', staff, listApplications);
+  router.get('/:id', staff, getApplication);
+  router.patch('/:id/status', staff, changeStatus);
   router.post('/:id/documents', citizen, limit(30, 15, perUser), receiveFile, attachDocument(storage));
   router.get('/:id/documents/:documentId', allow(sessions.authenticate), readDocument(storage));
   return router;
