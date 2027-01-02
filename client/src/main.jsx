@@ -14,9 +14,12 @@ import Access from './pages/Access';
 import Brand from './components/Brand';
 import Users from './pages/Users';
 import Sessions from './pages/Sessions';
+import { Contracts, ContractDetails, NewContract } from './pages/Contracts';
 import { ErrorNotice, Loading } from './components/CatalogFeedback';
 import './catalog.css';
 import './portal.css';
+
+const PropertyStatistics = React.lazy(() => import('./pages/PropertyStatistics'));
 
 function Workspace({ user, staff, admin }) {
   const [error, setError] = useState('');
@@ -27,11 +30,16 @@ function Workspace({ user, staff, admin }) {
         <NavLink to="/catalog">Catalog</NavLink>
         {user.role === 'citizen' && <>
           <NavLink to="/favourites">Favourites</NavLink>
-          <NavLink to="/applications"><span>My applications</span><span>Applications</span></NavLink></>}
+          <NavLink to="/applications"><span>My applications</span><span>Applications</span></NavLink>
+          <NavLink to="/contracts"><span>My contracts</span><span>Contracts</span></NavLink></>}
         {staff && <>
           <NavLink to="/staff/properties">Properties</NavLink>
-          <NavLink to="/staff/categories">Categories</NavLink></>}
-        {admin && <NavLink to="/admin/users">Users</NavLink>}
+          <NavLink to="/staff/categories">Categories</NavLink>
+          <NavLink to="/staff/contracts">Contracts</NavLink></>}
+        {admin && <>
+          <NavLink to="/admin/users">Users</NavLink>
+          <NavLink to="/admin/statistics">Statistics</NavLink>
+        </>}
         <NavLink to="/sessions"><span>Active sessions</span><span>Sessions</span></NavLink>
       </nav>}
       <div className="identity">{user ? <>
@@ -47,11 +55,19 @@ function Workspace({ user, staff, admin }) {
           <Route path="/staff/properties/new" element={<PropertyForm key="new"/>}/>
           <Route path="/staff/properties/:id" element={<PropertyForm/>}/>
           <Route path="/staff/categories" element={<CategoryManagement/>}/>
+          <Route path="/staff/contracts" element={<Contracts staff/>}/>
+          <Route path="/staff/contracts/new" element={<NewContract/>}/>
+          <Route path="/staff/contracts/:id" element={<ContractDetails staff/>}/>
         </>}
-        {admin && <Route path="/admin/users" element={<Users user={user}/>}/>}
+        {admin && <>
+          <Route path="/admin/users" element={<Users user={user}/>}/>
+          <Route path="/admin/statistics" element={<React.Suspense fallback={<Loading/>}><PropertyStatistics/></React.Suspense>}/>
+        </>}
         {user?.role === 'citizen' && <>
           <Route path="/favourites" element={<Favourites/>}/>
           <Route path="/applications" element={<MyApplications/>}/>
+          <Route path="/contracts" element={<Contracts/>}/>
+          <Route path="/contracts/:id" element={<ContractDetails/>}/>
         </>}
         {user && <Route path="/sessions" element={<Sessions/>}/>}
         <Route path="/" element={<Home/>}/>

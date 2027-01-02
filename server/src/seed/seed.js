@@ -3,6 +3,7 @@ import User, { roles } from '../models/User.js';
 import { hashPassword, checkStrength } from '../services/password.js';
 import { parse, registration } from '../services/validation.js';
 import { seedProperties } from './propertySeed.js';
+import { seedContractExamples } from './contractExamples.js';
 
 async function seed() {
   if (process.env.NODE_ENV === 'production' || process.env.ALLOW_DEMO_SEED !== 'true') {
@@ -25,6 +26,7 @@ async function seed() {
       { upsert: true, timestamps: false });
   }
   console.info('Sample data:', await seedProperties());
+  await seedContractExamples();
 }
 try {
   await seed();

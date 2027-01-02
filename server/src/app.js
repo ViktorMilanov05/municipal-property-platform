@@ -16,6 +16,8 @@ import { createCategoryRouter } from './routes/categories.js';
 import { createPropertyRouter } from './routes/properties.js';
 import { watchlistRouter } from './routes/watchlist.js';
 import { applicationsRouter } from './routes/applications.js';
+import { statsRouter } from './routes/stats.js';
+import { contractsRouter } from './routes/contracts.js';
 
 const dist = fileURLToPath(new URL('../../client/dist/', import.meta.url));
 
@@ -61,6 +63,8 @@ export function createApp(config) {
   app.use('/api/properties', createPropertyRouter(requireStaff, config.UPLOAD_DIR));
   app.use('/api/watchlist', watchlistRouter(sessions));
   app.use('/api/applications', applicationsRouter(sessions, config.UPLOAD_DIR));
+  app.use('/api/stats', statsRouter(sessions));
+  app.use('/api/contracts', contractsRouter(sessions));
   const missing = () => { throw new HttpError(404, 'Route not found.', 'NOT_FOUND'); };
   app.use(['/api', '/healthz', '/readyz'], missing);
   app.use(express.static(dist, { index: false }));
