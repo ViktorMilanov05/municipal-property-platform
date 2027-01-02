@@ -7,6 +7,7 @@ import { changeRole, parse, userPage } from '../services/validation.js';
 
 export function usersRouter(sessions) {
   const router = Router();
+  router.get('/:id', allow(sessions.authenticate), getUser);
   router.use(allow(sessions.authenticate, 'admin'));
   router.get('/', async (req, res) => {
     const { q, page } = parse(userPage, req.query);
@@ -24,6 +25,15 @@ export function usersRouter(sessions) {
   router.patch('/:id/role', limit(5, 15, { keyGenerator: req => req.user.id, skipSuccessfulRequests: true }),
     updateRole);
   return router;
+}
+
+export async function getUser(req, res) {
+  const id = requireId(req.params.id).toLowerCase();
+  if (id === req.user.id) return res.json(publicUser(req.user));
+  if (req.user.role !== 'admin') throw new HttpError(403, 'Access denied.', 'FORBIDDEN');
+  const user = await User.findOne({ _id: id, verified: true });
+  if (!user) throw new HttpError(404, 'User not found.', 'NOT_FOUND');
+  return res.json(publicUser(user));
 }
 
 export async function updateRole(req, res) {

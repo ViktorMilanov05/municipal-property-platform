@@ -122,3 +122,17 @@ test('role changes reject self-demotion and atomically advance the target versio
     { _id:target.id, authVersion:2 }, { $set:{ role:'staff' }, $inc:{ authVersion:1 } }
   ]);
 });
+
+test('profile reads use the authenticated user and block foreign lookup before querying MongoDB', async t => {
+  const { getUser } = await import('../src/routes/users.js');
+  const user = new User({ ...signup, verified: true, passwordHash: 'secret' });
+  const other = new User({ email: 'other@example.test', name: 'Other User', verified: true });
+  const lookup = t.mock.method(User, 'findOne', async () => other);
+  const read = id => getUser({ user, params: { id } }, { json: publicProfile => publicProfile });
+  assert.deepEqual(await read(user.id.toUpperCase()), publicUser(user));
+  await assert.rejects(read(other.id), { status: 403, code: 'FORBIDDEN' });
+  assert.equal(lookup.mock.callCount(), 0);
+  user.role = 'admin';
+  assert.deepEqual(await read(other.id), publicUser(other));
+  assert.deepEqual(lookup.mock.calls[0].arguments[0], { _id: other.id, verified: true });
+});

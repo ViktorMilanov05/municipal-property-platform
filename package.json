@@ -17,6 +17,7 @@
     "k8s:up": "node scripts/k8s-up.js",
     "infra": "docker compose --env-file server/.env up -d --wait",
     "start": "npm run start -w server",
+    "test:integration": "node --test server/test/*.integration.test.js",
     "test:unit": "node --test server/test/*.unit.test.js client/test/*.unit.test.js scripts/test/*.unit.test.js"
   },
   "engines": {
