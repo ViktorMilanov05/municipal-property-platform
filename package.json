@@ -2,6 +2,7 @@
   "name": "municipal-property-platform",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "workspaces": [
     "server",
     "client"
@@ -10,7 +11,13 @@
     "dev:server": "npm run dev -w server",
     "dev:client": "npm run dev -w client",
     "seed": "npm run seed -w server",
-    "build": "npm run build -w client"
+    "build": "npm run build -w client",
+    "setup": "node scripts/setup.js",
+    "launch": "node scripts/k8s-up.js --open",
+    "k8s:up": "node scripts/k8s-up.js",
+    "infra": "docker compose --env-file server/.env up -d --wait",
+    "start": "npm run start -w server",
+    "test:unit": "node --test server/test/*.unit.test.js client/test/*.unit.test.js scripts/test/*.unit.test.js"
   },
   "engines": {
     "node": ">=22.13.0"

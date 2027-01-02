@@ -13,6 +13,8 @@ export function catalogErrorHandler(err, req, res, next) {
   }
   if (err.name === 'VersionError') return res.status(409).json({ error: { code: 'CONFLICT', message: 'The record has changed. Refresh and try again.' } });
   if (err.type === 'entity.too.large') return res.status(413).json({ error: { code: 'BODY_TOO_LARGE', message: 'Request is too large.' } });
-  console.error(err);
+  if (err.status === 415) return res.status(415).json({ error: { code: 'UNSUPPORTED', message: 'Unsupported encoding.' } });
+  if (err instanceof URIError) return res.status(400).json({ error: { code: 'INVALID_URL', message: 'Invalid URL.' } });
+  console.error(JSON.stringify({ event: 'request_error', requestId: req.id, type: err.name }));
   return res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'An internal server error occurred.' } });
 }

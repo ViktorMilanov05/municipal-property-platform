@@ -1,0 +1,77 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: uploads
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: portal
+spec:
+  selector: {app: portal, component: web}
+  ports:
+    - {name: http, port: 5050, targetPort: http}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: portal
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: portal, component: web}
+  template:
+    metadata:
+      labels: {app: portal, component: web}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: portal
+          image: municipal-property-platform
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          ports:
+            - {name: http, containerPort: 5050}
+          envFrom:
+            - secretRef: {name: portal-credentials}
+          env:
+            - {name: CLIENT_ORIGIN, value: "https://portal.example.org"}
+            - {name: TRUST_PROXY_HOPS, value: "1"}
+            - {name: SMTP_HOST, value: mailpit}
+            - {name: SMTP_PORT, value: "1025"}
+            - {name: SMTP_FROM, value: portal@municipal.test}
+          volumeMounts:
+            - {name: uploads, mountPath: /data/uploads}
+          resources:
+            requests: {cpu: 200m, memory: 192Mi}
+            limits: {cpu: "2", memory: 768Mi}
+          startupProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 5
+            failureThreshold: 24
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 15
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 3
+      volumes:
+        - name: uploads
+          persistentVolumeClaim: {claimName: uploads}

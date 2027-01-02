@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 720 780" preserveAspectRatio="none" fill="none" stroke="#fff" stroke-width="1.1">
+  <defs>
+    <path id="curve" d="M-120 420C80 270 151 360 174 200S396 121 485 51 606 15 765-148"/>
+    <g id="lines">
+      <use xlink:href="#curve"/>
+      <use xlink:href="#curve" transform="translate(18 9)"/>
+      <use xlink:href="#curve" transform="translate(37 19)"/>
+      <use xlink:href="#curve" transform="translate(56 29)"/>
+    </g>
+    <g id="ridge">
+      <use xlink:href="#lines" transform="translate(-230 -110)"/>
+      <use xlink:href="#lines" transform="translate(-153 -73)"/>
+      <use xlink:href="#lines" transform="translate(-76 -36)"/>
+      <use xlink:href="#lines"/>
+      <use xlink:href="#lines" transform="translate(78 40)"/>
+    </g>
+  </defs>
+  <use xlink:href="#ridge" transform="translate(-90 -12)"/>
+  <use xlink:href="#ridge" transform="translate(740 780) scale(-1 -1)"/>
+</svg>

@@ -1,25 +1,71 @@
-// Standalone demo shell. Person 1 should own the final app shell and protected navigation.
-import React from 'react';
+import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Navigate, NavLink, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, NavLink, Route, Routes, Link } from 'react-router-dom';
+import { subscribe, currentUser, restore, signOut } from './api/client';
 import PropertyList from './pages/PropertyList';
 import PropertyForm from './pages/PropertyForm';
 import CategoryManagement from './pages/CategoryManagement';
 import DemoPublicCatalog from './pages/DemoPublicCatalog';
+import Access from './pages/Access';
+import Brand from './components/Brand';
+import Users from './pages/Users';
+import Sessions from './pages/Sessions';
+import { ErrorNotice, Loading } from './components/CatalogFeedback';
 import './catalog.css';
-function App() {
-  return <BrowserRouter><div className="app-shell">
-    <aside className="sidebar"><div className="brand"><div className="brand-mark" aria-hidden="true">M</div><div><strong>Municipal Properties</strong></div></div>
-      <nav aria-label="Navigation"><span className="nav-section">Staff</span><NavLink to="/staff/properties">Properties</NavLink><NavLink to="/staff/categories">Categories</NavLink><span className="nav-section">Public</span><NavLink to="/catalog">Public Catalog</NavLink></nav>
-    </aside>
-    <main className="main"><Routes>
-      <Route path="/staff/properties" element={<PropertyList/>}/>
-      <Route path="/staff/properties/new" element={<PropertyForm key="new"/>}/>
-      <Route path="/staff/properties/:id" element={<PropertyForm/>}/>
-      <Route path="/staff/categories" element={<CategoryManagement/>}/>
-      <Route path="/catalog" element={<DemoPublicCatalog/>}/>
-      <Route path="*" element={<Navigate to="/staff/properties" replace/>}/>
-    </Routes></main>
-  </div></BrowserRouter>;
+import './portal.css';
+
+function Workspace({ user, staff, admin }) {
+  const [error, setError] = useState('');
+  return <div className="app-shell">
+    <header className="masthead">
+      <Brand/>
+      {user && <nav aria-label="Navigation">
+        <NavLink to="/catalog">Catalog</NavLink>
+        {staff && <>
+          <NavLink to="/staff/properties">Properties</NavLink>
+          <NavLink to="/staff/categories">Categories</NavLink></>}
+        {admin && <NavLink to="/admin/users">Users</NavLink>}
+        <NavLink to="/sessions"><span>Active sessions</span><span>Sessions</span></NavLink>
+      </nav>}
+      <div className="identity">{user ? <>
+        <div><strong>{user.name}</strong><span>{user.role}</span></div>
+        <button className="secondary" onClick={() => signOut().catch(e => setError(e.message))}>Sign out</button>
+      </> : <Link className="button" to="/login">Sign in</Link>}</div>
+    </header>
+    <main className="main">
+      <ErrorNotice error={error}/>
+      <Routes>
+        {staff && <>
+          <Route path="/staff/properties" element={<PropertyList/>}/>
+          <Route path="/staff/properties/new" element={<PropertyForm key="new"/>}/>
+          <Route path="/staff/properties/:id" element={<PropertyForm/>}/>
+          <Route path="/staff/categories" element={<CategoryManagement/>}/>
+        </>}
+        {admin && <Route path="/admin/users" element={<Users user={user}/>}/>}
+        {user && <Route path="/sessions" element={<Sessions/>}/>}
+        <Route path="/catalog" element={<DemoPublicCatalog/>}/>
+        <Route path="*" element={<Navigate to={user ? '/catalog' : '/login'} replace/>}/>
+      </Routes>
+    </main>
+  </div>;
 }
-createRoot(document.getElementById('root')).render(<React.StrictMode><App/></React.StrictMode>);
+
+function App() {
+  const user = useSyncExternalStore(subscribe, currentUser);
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    restore().catch(() => {}).finally(() => setLoading(false));
+  }, []);
+  if (loading) return <Loading/>;
+  const admin = user?.role === 'admin';
+  const staff = admin || user?.role === 'staff';
+  const home = admin ? '/admin/users' : staff ? '/staff/properties' : '/catalog';
+  return <Routes>
+    <Route path="/" element={<Navigate to={user ? home : '/login'} replace/>}/>
+    {['login', 'register', 'verify'].map(mode =>
+      <Route path={'/' + mode} key={mode} element={user ? <Navigate to={home} replace/> : <Access mode={mode}/>}/>)}
+    <Route path="*" element={<Workspace key={user?.id} user={user} staff={staff} admin={admin}/>}/>
+  </Routes>;
+}
+
+createRoot(document.getElementById('root')).render(<React.StrictMode><BrowserRouter><App/></BrowserRouter></React.StrictMode>);

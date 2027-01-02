@@ -1,0 +1,4 @@
+interface:
+  display_name: "Launch Municipal Properties"
+  short_description: "Start the local project and open it in a browser"
+  default_prompt: "Use $launch-portal to open the local municipal property portal in my browser."

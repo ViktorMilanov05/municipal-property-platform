@@ -1,39 +1,5 @@
-// Adapt this module to the shared API client from person 1, or configure a JWT getter.
-let config = {
-  baseUrl: import.meta.env.VITE_API_URL || '/api',
-  getToken: () => null
-};
-export function configureCatalogApi(options) { config = { ...config, ...options }; }
+import { request, url } from './client.js';
 
-function url(path, query = {}) {
-  const params = new URLSearchParams(Object.entries(query).filter(([, value]) => value !== '' && value !== undefined && value !== null));
-  return config.baseUrl.replace(/\/$/, '') + path + (params.size ? '?' + params : '');
-}
-function headers(body) {
-  const result = {};
-  const token = config.getToken();
-  if (token) result.Authorization = 'Bearer ' + token;
-  if (body !== undefined && !(body instanceof FormData)) result['Content-Type'] = 'application/json';
-  return result;
-}
-async function request(path, { method = 'GET', body, query, signal, blob = false } = {}) {
-  let response;
-  try {
-    response = await fetch(url(path, query), {
-      method, headers: headers(body), signal,
-      body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body)
-    });
-  } catch (error) {
-    if (error.name === 'AbortError') throw error;
-    throw new Error('Cannot connect to the server. Make sure it is running.');
-  }
-  if (!response.ok) {
-    const data = await response.json().catch(() => null);
-    throw new Error(data?.error?.message || data?.message || 'Request failed (' + response.status + ').');
-  }
-  if (response.status === 204) return null;
-  return blob ? response.blob() : response.json();
-}
 export const catalogApi = {
   categories: signal => request('/categories', { signal }),
   createCategory: body => request('/categories', { method: 'POST', body }),

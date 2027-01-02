@@ -1,9 +1,14 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { districtFromSearch, DISTRICTS } from './catalogLabels';
 import { catalogApi } from '../api/catalogApi';
 import { emptyFilters } from './PropertyFilters';
 export function usePropertyList(staff = false) {
-  const [filters, setFilters] = useState({ ...emptyFilters });
-  const [applied, setApplied] = useState({ ...emptyFilters });
+  const [params, setParams] = useSearchParams();
+  const [filters, setFilters] = useState(() => ({
+    ...emptyFilters, district: staff ? '' : districtFromSearch(params)
+  }));
+  const [applied, setApplied] = useState(filters);
   const [page, setPage] = useState(1);
   const [revision, setRevision] = useState(0);
   const [categories, setCategories] = useState([]);
@@ -28,7 +33,12 @@ export function usePropertyList(staff = false) {
   }, [applied, page, revision, staff]);
   function changeFilters(value, submit = false) {
     setFilters(value);
-    if (submit) { setApplied({ ...value }); setPage(1); }
+    if (!submit) return;
+    setApplied(value);
+    setPage(1);
+    if (!staff && value.district !== applied.district) {
+      setParams(DISTRICTS.includes(value.district) ? { district: value.district } : {}, { replace: true });
+    }
   }
   return { filters, changeFilters, categories, data, error: error || categoryError, loading, page, setPage, reload: () => setRevision(x => x + 1) };
 }

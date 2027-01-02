@@ -115,7 +115,6 @@ function getPropertyFile(storage) {
   };
 }
 
-// The local development server passes a simple middleware; the shared app must use JWT staff authorization.
 export function createPropertyRouter(requireStaff = (req, res, next) => next(new HttpError(401, 'Authentication is required.')), uploadDir = 'uploads') {
   const router = Router();
   const storage = createFileStorage(uploadDir);
@@ -124,7 +123,7 @@ export function createPropertyRouter(requireStaff = (req, res, next) => next(new
   function scope(req, res, next) {
     if (req.query.scope === undefined || req.query.scope === 'public') return next();
     if (req.query.scope !== 'staff') return next(new HttpError(400, 'Invalid scope.'));
-    requireStaff(req, res, error => {
+    return requireStaff(req, res, error => {
       if (error) return next(error);
       req.catalogStaff = true;
       next();

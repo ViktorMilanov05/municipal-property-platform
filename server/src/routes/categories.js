@@ -27,7 +27,6 @@ async function deleteCategory(req, res) {
   res.sendStatus(204);
 }
 
-// In the common backend, pass the real JWT + role middleware.
 export function createCategoryRouter(requireStaff = (req, res, next) => next(new HttpError(401, 'Authentication is required.'))) {
   const router = Router();
   router.get('/', listCategories);

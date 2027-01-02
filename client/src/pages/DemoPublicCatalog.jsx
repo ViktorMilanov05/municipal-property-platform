@@ -1,5 +1,4 @@
-// Standalone demonstration harness only. Person 3 owns the final public catalogue and detail pages.
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import PropertyFilters from '../components/PropertyFilters';
 import PropertyMap from '../components/PropertyMap';
 import { usePropertyList } from '../components/usePropertyList';
@@ -7,25 +6,83 @@ import { ErrorNotice, Loading, Pagination, Status } from '../components/CatalogF
 import { priceLabel, TYPE_LABELS } from '../components/catalogLabels';
 import { assetUrl, downloadFile } from '../api/catalogApi';
 
+function Details({ property, onClose }) {
+  const panel = useRef(null);
+  const [error, setError] = useState('');
+  useLayoutEffect(() => {
+    const dialog = panel.current;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+  return <dialog className="property-details" aria-labelledby="property-name" ref={panel}
+    onCancel={onClose} onClick={event => { if (event.target === panel.current) onClose(); }}>
+    <article>
+      <header><Status value={property.status}/>
+        <button type="button" className="secondary" onClick={onClose}>Close</button>
+      </header>
+      <h2 id="property-name">{property.title}</h2>
+      <p>{property.address}</p>
+      <dl>
+        <div><dt>{property.type === 'rent' ? 'Rent' : 'Sale price'}</dt><dd>{priceLabel(property)}</dd></div>
+        <div><dt>Area</dt><dd>{property.area} m²</dd></div>
+        <div><dt>Category</dt><dd>{property.category?.name}</dd></div>
+        <div><dt>Deed number</dt><dd>{property.actNumber}</dd></div>
+      </dl>
+      <p>{property.description}</p>
+      {property.photos.map(file => <img src={assetUrl(file)} alt={file.name} key={file._id}/>)}
+      {!!property.documents.length && <><h3>Public documents</h3>
+        <ErrorNotice error={error}/>
+        <ul className="file-list">{property.documents.map(file => <li key={file._id}>
+          <button className="text-button" onClick={() => downloadFile(property._id, file).catch(e => setError(e.message))}>
+            ↓ {file.name}
+          </button>
+        </li>)}</ul></>}
+    </article>
+  </dialog>;
+}
+
 export default function DemoPublicCatalog() {
   const list = usePropertyList();
   const [selected, setSelected] = useState(null);
-  const [error, setError] = useState('');
-  const visibleSelected = list.data.items.find(p => p._id === selected);
+  const [highlighted, highlight] = useState(null);
+  const results = useRef(null);
   return <>
-    <header className="page-heading"><h1>Public Catalog</h1></header>
-    <PropertyFilters value={list.filters} onChange={list.changeFilters} categories={list.categories} />
-    <ErrorNotice error={list.error || error} />
-    {list.loading ? <Loading /> : <><div className="catalog-layout">
-      <section><div className="result-heading"><span className="muted">{list.data.total} results</span></div>
-        {!list.data.items.length && <p className="empty">No results found.</p>}
-        <div className="property-cards">{list.data.items.map(p => <article className={'property-card' + (selected === p._id ? ' selected' : '')} key={p._id}>
-          {p.photos[0] && <img className="card-photo" src={assetUrl(p.photos[0])} alt={p.title} loading="lazy"/>}
-          <div className="card-content"><div className="card-top"><span className="muted">{p.category?.name} · {TYPE_LABELS[p.type]}</span><Status value={p.status} /></div><h3>{p.title}</h3><p className="muted">{p.district} · {p.area} m²</p><div className="card-bottom"><strong>{priceLabel(p)}</strong><button className="secondary" onClick={() => setSelected(p._id)}>Details</button></div></div>
-        </article>)}</div>
-        <Pagination page={list.page} totalPages={list.data.totalPages} onChange={list.setPage}/>
-      </section>
-      <section className="map-side"><div className="result-heading"><h2>Map</h2><span className="muted">Current page</span></div><PropertyMap properties={list.data.items} onSelect={p => setSelected(p._id)} height={460}/></section>
-    </div>{visibleSelected && <section className="panel selected-property"><div className="panel-heading"><h2>{visibleSelected.title}</h2><button className="secondary" onClick={() => setSelected(null)}>Close</button></div><div className="form-body"><p>{visibleSelected.address}</p><p>{visibleSelected.description}</p><p><strong>{priceLabel(visibleSelected)}</strong> · {visibleSelected.area} m² · Deed {visibleSelected.actNumber}</p><div className="photo-grid">{visibleSelected.photos.map(f => <img src={assetUrl(f)} alt={f.name} key={f._id}/>)}</div><ul className="file-list">{visibleSelected.documents.map(f => <li key={f._id}><button className="text-button" onClick={() => downloadFile(visibleSelected._id, f).catch(e => setError(e.message))}>↓ {f.name}</button></li>)}</ul></div></section>}</>}
+    <header className="page-heading"><h1>Public catalog</h1>
+      {!list.loading && !list.error && <p className="muted" role="status">{list.data.total} {list.data.total === 1 ? 'property' : 'properties'}</p>}
+    </header>
+    <PropertyFilters value={list.filters} onChange={list.changeFilters} categories={list.categories}/>
+    <ErrorNotice error={list.error}/>
+    <div ref={results} tabIndex={-1} className="catalog-layout">
+      {list.loading ? <Loading/> : !list.data.items.length ?
+        <p className="empty">No properties match your search. Try another district or clear the filters.</p> : <>
+        <section aria-label="Properties">
+          {list.data.items.map((p, index) => <button key={p._id}
+            className={highlighted === p._id ? 'listing is-current' : 'listing'} aria-haspopup="dialog"
+            onMouseEnter={() => highlight(p._id)} onMouseLeave={() => highlight(null)}
+            onFocus={() => highlight(p._id)} onBlur={() => highlight(null)} onClick={() => setSelected(p)}>
+            <span className="map-key">{index + 1}</span>
+            {p.photos[0] && <img className="listing-thumb" src={assetUrl(p.photos[0])} alt="" loading="lazy"/>}
+            <span className="listing-info">
+              <small>{p.category?.name} · {TYPE_LABELS[p.type]}</small>
+              <strong>{p.title}</strong>
+              <span>{p.district} · {p.area} m²</span>
+            </span>
+            <span className="listing-price">{priceLabel(p)}<Status value={p.status}/></span>
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M5 2l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="1.5"/>
+            </svg>
+          </button>)}
+          <Pagination page={list.page} totalPages={list.data.totalPages} onChange={page => {
+            list.setPage(page);
+            results.current.focus({ preventScroll: true });
+            results.current.scrollIntoView({ block: 'start' });
+          }}/>
+        </section>
+        <section className="map-side" aria-label="Map of this page of results">
+          <PropertyMap properties={list.data.items} onSelect={setSelected} highlighted={highlighted} onHighlight={highlight} height="100%"/>
+        </section>
+      </>}
+    </div>
+    {selected && <Details property={selected} onClose={() => setSelected(null)}/>}
   </>;
 }
