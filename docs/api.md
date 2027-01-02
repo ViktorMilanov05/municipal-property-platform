@@ -29,7 +29,22 @@
 | staff или admin | POST /categories или /properties, PATCH и DELETE /categories/:id или /properties/:id |
 | staff или admin | POST /properties/:id/photos или /properties/:id/documents, multipart поле `file` |
 
-Публичните документи към обява се виждат от посетители. Тук не се качват документи на кандидати. При бъдещото кандидатстване отделен маршрут проверява собственост или изрично служебно право. Допустими са JPEG/PNG/WebP и PDF до 10 MiB, максимум 20 от вид. Валидират се сигнатура и MIME. Това не замества антивирусна проверка. Файловете са под генерирани имена извън статичната директория. Филтри на списъка са `q, district, category, minArea, maxArea, type, status, page, limit`. По подразбиране се връщат 12 имота, максимум 100.
+Публичните документи към обява се виждат от посетители. Тук не се качват документи на кандидати. Те минават през отделния маршрут в раздел „Любими и заявления“. Допустими са JPEG/PNG/WebP и PDF до 10 MiB, максимум 20 от вид. Валидират се сигнатура и MIME. Това не замества антивирусна проверка. Файловете са под генерирани имена извън статичната директория. Филтри на списъка са `q, district, category, minArea, maxArea, type, status, page, limit`. По подразбиране се връщат 12 имота, максимум 100.
+
+## Любими и заявления
+
+| Метод и маршрут | Достъп и вход | Резултат |
+|---|---|---|
+| GET /api/watchlist | citizen | Списък с имоти във формата на каталога, без архивирани |
+| POST, DELETE /api/watchlist/:propertyId | citizen | 204, повторната заявка не променя нищо |
+| POST /api/applications | citizen, JSON `property`, `type` (rent или sale), `message` до 2000 знака | 201 и заявление със статус submitted |
+| GET /api/applications/mine | citizen | Собствените заявления, най-новите първи |
+| POST /api/applications/:id/documents | citizen, собствено заявление в submitted, multipart поле `file` | 201 и обновеното заявление. PDF до 10 MiB, максимум 5 |
+| GET /api/applications/:id/documents/:documentId | заявителят, staff или admin | PDF файл. Чуждо и липсващо заявление връщат еднакъв 404 |
+
+Заявление съдържа `_id, type, message, status, property, documents[], history[{ status, date, note }], createdAt, updatedAt`. Подаването връща 409 `PROPERTY_UNAVAILABLE` при зает имот, 400 `TYPE_MISMATCH` при друг вид оферта и 409 `ALREADY_APPLIED` при второ активно заявление. Последното се пази от частичен уникален индекс за submitted, under_review и auction. Лимитите са 20 заявления и 30 качвания за 15 минути на потребител.
+
+**За човек 4.** Добавете служебните маршрути в `routes/applications.js` след `/mine`. При всяка промяна записвайте `status` и нов елемент в `history` с `officer` и `note`. Гражданинът вижда бележката, но не и служителя.
 
 ## Договор за новите модули
 

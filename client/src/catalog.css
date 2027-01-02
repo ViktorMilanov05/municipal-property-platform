@@ -112,6 +112,24 @@ tbody tr:hover { background: #faf8f3; }
 .property-details dt { color: var(--muted); }
 .property-details dd { margin: 0; font-weight: 620; text-align: right; }
 .property-details img, .property-details h3 { margin-top: 24px; width: 100%; }
+.property-details .button { margin-top: 24px; }
+.property-page { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: clamp(20px,3vw,54px); align-items: start; }
+.property-side { display: grid; gap: 22px; }
+.property-info { overflow-wrap: anywhere; }
+.property-info > p { margin-top: 12px; }
+.property-info dl { margin: 20px 0; }
+.property-info dl div { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); padding: 12px 0; }
+.property-info dt { color: var(--muted); }
+.property-info dd { margin: 0; font-weight: 620; text-align: right; }
+.property-info img { width: 100%; margin-top: 20px; border-radius: 8px; }
+.property-info h3 { margin-top: 24px; }
+fieldset.plain { border: 0; margin: 0; min-width: 0; }
+.home-intro { display: grid; gap: 10px; padding-block: 12px; }
+.home-search { display: grid; grid-template-columns: 2fr 1fr auto; gap: 16px; align-items: end; padding-bottom: 24px; }
+.home-search :is(input, select, button) { height: 44px; }
+.saved-list { list-style: none; margin: 0; padding: 0; }
+.saved-list li { display: flex; align-items: center; gap: 14px; }
+.user-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 body:has(dialog[open]) { overflow: hidden; }
 @media (max-width: 1120px) {
   .search-bar { grid-template-columns: 1.5fr 1fr 1fr; }
@@ -141,7 +159,7 @@ body:has(dialog[open]) { overflow: hidden; }
   .filter-actions { gap: 9px; }
   input, select, textarea, label input, label select, label textarea { font-size: 16px; }
 }
-@media (max-width: 800px) { .main { padding-top: 24px; } .category-layout { grid-template-columns: 1fr; } }
+@media (max-width: 800px) { .property-page, .home-search { grid-template-columns: minmax(0,1fr); } .main { padding-top: 24px; } .category-layout { grid-template-columns: 1fr; } }
 @media (max-width: 520px) { .listing { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 9px 13px; }
   .listing .map-key { align-self: start; }
   .listing-info { grid-column: 2; }

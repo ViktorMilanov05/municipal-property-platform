@@ -6,7 +6,7 @@ import { emptyFilters } from './PropertyFilters';
 export function usePropertyList(staff = false) {
   const [params, setParams] = useSearchParams();
   const [filters, setFilters] = useState(() => ({
-    ...emptyFilters, district: staff ? '' : districtFromSearch(params)
+    ...emptyFilters, ...(staff ? {} : { q: (params.get('q') ?? '').slice(0, 100), district: districtFromSearch(params) })
   }));
   const [applied, setApplied] = useState(filters);
   const [page, setPage] = useState(1);
@@ -36,8 +36,8 @@ export function usePropertyList(staff = false) {
     if (!submit) return;
     setApplied(value);
     setPage(1);
-    if (!staff && value.district !== applied.district) {
-      setParams(DISTRICTS.includes(value.district) ? { district: value.district } : {}, { replace: true });
+    if (!staff && (value.district !== applied.district || value.q !== applied.q)) {
+      setParams({ ...(value.q && { q: value.q }), ...(DISTRICTS.includes(value.district) && { district: value.district }) }, { replace: true });
     }
   }
   return { filters, changeFilters, categories, data, error: error || categoryError, loading, page, setPage, reload: () => setRevision(x => x + 1) };

@@ -17,7 +17,7 @@ For requests such as “launch the project in my browser” or “пусни п�
 | Sofia miniature and its two lighting setups | [art](art/AGENTS.md) |
 | API contracts, handoff and diagrams | [docs](docs/AGENTS.md) |
 
-Account infrastructure and the catalog are implemented. Applications, auctions, contracts and payments are planned in the project guide. Keep that distinction when documenting capabilities.
+Account infrastructure, the catalog, favourites and application submission are implemented. Application review, auctions, contracts and payments are planned in the project guide. Keep that distinction when documenting capabilities.
 
 ## Change and verification rules
 

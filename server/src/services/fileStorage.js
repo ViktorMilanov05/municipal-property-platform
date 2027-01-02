@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
+import multer from 'multer';
 import { HttpError } from './catalogValidation.js';
 
 const formats = {
@@ -9,6 +10,21 @@ const formats = {
   'image/webp': { ext: '.webp', match: b => b.length >= 12 && b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP' },
   'application/pdf': { ext: '.pdf', match: b => b.length >= 5 && b.toString('ascii', 0, 5) === '%PDF-' }
 };
+export const receiveFile = multer({
+  storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 0, parts: 1 }
+}).single('file');
+
+export function sendStoredFile(storage, file, res, next) {
+  res.set('X-Content-Type-Options', 'nosniff');
+  res.set('Cache-Control', 'private, no-store');
+  if (file.mimeType === 'application/pdf') res.attachment(file.name);
+  else res.set('Content-Disposition', 'inline');
+  res.type(file.mimeType);
+  res.sendFile(storage.resolve(file.storageKey), error => {
+    if (error) next(error.code === 'ENOENT' || error.status === 404 ? new HttpError(404, 'File not found.', 'NOT_FOUND') : error);
+  });
+}
+
 export function checkUpload(file, kind) {
   if (!file?.buffer?.length) throw new HttpError(400, 'Choose a file.', 'FILE_REQUIRED');
   const allowed = kind === 'photos' ? ['image/jpeg', 'image/png', 'image/webp'] : ['application/pdf'];
