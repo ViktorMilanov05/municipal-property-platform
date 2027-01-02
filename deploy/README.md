@@ -1,40 +1,51 @@
-# Kubernetes за учебна среда
+# Running Municipal Properties on Kubernetes
 
-## Старт с една команда
+[Project overview](../README.md) · [Demo passwords](#demo-passwords) · [Troubleshooting](#troubleshooting) · [API reference](../docs/api.md)
 
-Инсталирайте Node.js 24 с npm, Docker, [k3d](https://k3d.io/stable/) и `kubectl`. Стартирайте локалния Docker и изпълнете командата от корена на проекта. За първото изтегляне на образите е нужен интернет. За картата браузърът зарежда плочки от OpenStreetMap.
+The default launcher runs the portal, MongoDB and a test mailbox on your machine. It uses the [localhost configuration](../deploy-demo/kustomization.yaml) in the `municipal-demo` namespace. It requires no public domain, Ingress or tunnel service.
 
-```sh
-npm run k8s:up
-```
+## Start the local demo
 
-Използвайте `npm run launch`, за да отворите и страницата за вход в системния браузър. Тази команда подава `--open` и изчаква двата локални порта. При недостъпен браузър използвайте отпечатания адрес. Затварянето на терминала прекратява достъпа през портовете.
+Install Node.js 24 with npm, Docker, [k3d](https://k3d.io/stable/) and `kubectl`. Start Docker with a local socket. The first run downloads images and dependencies. The demo uses port `16443` for Kubernetes and ports `15050` and `18025` for the portal and inbox. From the repository root, run one command.
 
-Скриптът работи без предварително инсталиране на npm пакети. Може да стартирате и `node scripts/k8s-up.js`. По подразбиране той управлява само локалния k3d клъстер `municipal-property-platform`, независимо от текущия контекст.
+| Command | Result |
+| --- | --- |
+| `npm run launch` | Deploys the app, opens both local connections and launches the login page in your default browser. |
+| `npm run k8s:up` | Deploys the same app and prints the local links. |
+| `npm run --silent k8s:up -- --no-forward` | Waits for readiness and exits without opening ports. Useful for scripts. |
 
-- При първи старт създава един K3s сървър с API на `127.0.0.1:16443` и изключен Traefik. Оставете свободни портове 16443, 15050 и 18025.
-- При следващ старт използва работещия клъстер или стартира спрения. Създаването и стартирането имат отделен срок от 180 секунди.
-- За всяко изпълнение зарежда частен временен kubeconfig от k3d и го изтрива при нормално приключване. Не превключва глобалния контекст. Не се свързва с избрания по подразбиране Kubernetes API.
-- Docker изгражда образа локално и k3d го зарежда в клъстера. Скриптът не публикува образи. С `--image` може да подадете доверен образ, достъпен за възлите, с конкретен таг или SHA-256 digest.
-- `--context` е изричен избор на друг съществуващ локален контекст. При отдалечен адрес на Kubernetes API скриптът спира преди разгръщането. За kind, k3d и minikube са нужни съответните инструменти за зареждане на образа. За Docker Desktop е нужно общо хранилище на образите. Клъстерът трябва да осигурява CoreDNS, мрежови политики и StorageClass за два RWO тома (5 и 2 GiB).
+The launcher needs no host-side npm packages. You can also run `node scripts/k8s-up.js`. When using port forwarding, leave the terminal open. If the browser fails to open, follow the printed link.
 
-За временно спиране затворете връзките с Ctrl+C и изпълнете следната команда. При следващото `npm run k8s:up` клъстерът ще стартира отново.
+| Local address | Purpose |
+| --- | --- |
+| [http://127.0.0.1:15050/login](http://127.0.0.1:15050/login) | Sign in or create a citizen account. |
+| [http://127.0.0.1:15050/catalog](http://127.0.0.1:15050/catalog) | Browse properties without an account. The map fetches OpenStreetMap tiles over the internet. |
+| [http://127.0.0.1:18025](http://127.0.0.1:18025) | Read local verification messages in Mailpit. |
+
+Use `127.0.0.1` throughout the login and verification flow to match `CLIENT_ORIGIN`. Press **Ctrl+C** to close the connections and keep the data. To stop the cluster until the next launch, run the following command.
 
 ```sh
 k3d cluster stop municipal-property-platform
 ```
 
-### Какво се случва при стартиране
+## What the launcher waits for
 
-1. [Демо конфигурацията](../deploy-demo/kustomization.yaml) прилага базовите ресурси в `municipal-demo`. Няма публичен Ingress. Мрежовата политика блокира входящите връзки към портала от други подове. Само за този локален режим се използва HTTP към `127.0.0.1` без доверен proxy.
-2. При първото стартиране се създават три случайни комплекта тайни чрез стандартния вход на `kubectl`. Повторният старт запазва Secrets, томовете и съществуващия Job. При липсващи тайни и налична база възстановете оригиналните Secrets от защитено копие.
-3. След готовност на `statefulset/mongo` и `deployment/mailpit` се създава `job/demo-seed` при нужда и се прилага `deployment/portal`. На всеки 2,5 секунди се проверяват желаната версия, готовите реплики и резултатът на Job. Порталът използва `/readyz` за връзката с MongoDB.
-4. След успешна проверка на всички ресурси се отварят двете връзки към `127.0.0.1`. Когато и двете слушат, се отпечатват [входът](http://127.0.0.1:15050/login), [каталогът](http://127.0.0.1:15050/catalog) и [Mailpit](http://127.0.0.1:18025). Използвайте точно този адрес за вход и потвърждение на профил. Ctrl+C затваря връзките. Клъстерът и данните остават.
-5. За автоматизация изпълнете `npm run --silent k8s:up -- --no-forward`. Командата завършва след готовност на четирите ресурса. Прогресът е в stderr, резултатът е в stdout. При грешка процесът връща ненулев код. Общият срок за готовност по подразбиране е 600 секунди след прилагане на инфраструктурата.
+1. **Cluster.** The launcher creates or reuses `municipal-property-platform` and restarts it if stopped. A new cluster runs one K3s server with Traefik disabled and a Kubernetes API on `127.0.0.1:16443`. Creation and startup have separate 180-second timeouts. A private temporary kubeconfig leaves your current context unchanged.
+2. **Namespace and credentials.** The local configuration removes the public Ingress, blocks incoming portal traffic from other pods and uses HTTP on loopback with zero trusted proxy hops. The launcher refuses an unrelated namespace with the same name. On first use it generates three Secrets through standard input. Subsequent runs reuse the Secrets and persistent volumes.
+3. **Infrastructure.** Docker builds the portal locally and k3d imports the image without publishing it. The launcher applies the infrastructure and waits for `statefulset/mongo` and `deployment/mailpit`.
+4. **Application and sample data.** The launcher creates `job/demo-seed` if absent and applies `deployment/portal`. It checks all four resources every 2.5 seconds, including the rollout generation, ready replicas and seed completion. The portal's `/readyz` probe checks MongoDB. A completed seed job is preserved on upgrades.
+5. **Access.** Once all four resources are ready, the launcher waits for both loopback connections before printing the links or opening the browser. With `--no-forward` it reports readiness immediately after the workload checks. Progress goes to standard error and the result goes to standard output. Failures produce a nonzero exit code.
 
-### Достъп и диагностика
+The 600-second readiness timer starts after the launcher applies the infrastructure. Use `npm run k8s:up -- --timeout 900` to change it. `--open` requires port forwarding.
 
-При диагностика използвайте отделен терминал. Следната команда за Bash и Zsh създава локален kubeconfig чрез k3d и задава пътя само в този терминал. Пазете файла като администраторска тайна. Не го добавяйте в Git. При използване на друг локален контекст подавайте него вместо тези настройки.
+### Other local clusters and images
+
+- `--context NAME` explicitly selects an existing local context. The launcher rejects remote Kubernetes API addresses. The cluster needs CoreDNS, NetworkPolicy support and a default StorageClass for two ReadWriteOnce volumes of 5 GiB and 2 GiB.
+- Local image loading uses the corresponding kind, k3d or minikube command. Docker Desktop requires a shared image store. For other local contexts, supply `--image` with a trusted image accessible to the nodes and an explicit tag or SHA-256 digest.
+
+## Demo passwords
+
+In a **separate Bash or Zsh terminal**, select the dedicated cluster for this shell only. The file written by k3d grants administrative access. Keep it private and out of Git.
 
 ```sh
 export KUBECONFIG="$(k3d kubeconfig write municipal-property-platform)"
@@ -42,13 +53,17 @@ kubectl config current-context
 # k3d-municipal-property-platform
 ```
 
-Профилите са `citizen@municipal.test`, `staff@municipal.test` и `admin@municipal.test`. След като проверите контекста, изведете само необходимата парола. В командата заменете CITIZEN със STAFF или ADMIN според ролята. Не споделяйте паролите или съдържанието на Secret.
+Confirm the context is `k3d-municipal-property-platform` before proceeding. If you specified a different local context at launch, use that context explicitly on each command instead.
+
+Find the account and key in the [demo accounts table](../README.md#demo-accounts). The following command displays only the password for `citizen@municipal.test` in your terminal. Replace `CITIZEN` with `STAFF` or `ADMIN` for the other accounts. Keep passwords out of shared terminal sessions and screenshots.
 
 ```sh
 kubectl -n municipal-demo get secret demo-credentials -o go-template='{{index .data "SEED_CITIZEN_PASSWORD" | base64decode}}{{"\n"}}'
 ```
 
-При грешка проверете ресурсите в същия контекст. Ако сте използвали `--context`, добавете го и към командите за проверка.
+## Troubleshooting
+
+Use the same terminal and verified context as in [Demo passwords](#demo-passwords).
 
 ```sh
 kubectl -n municipal-demo get deployments,statefulsets,jobs,pods,pvc
@@ -56,22 +71,28 @@ kubectl -n municipal-demo get events --sort-by=.metadata.creationTimestamp
 kubectl -n municipal-demo logs job/demo-seed
 ```
 
-При `Pending` проверете томовете и свободните ресурси. При `ErrImageNeverPull` заредете образа във възлите или използвайте `--image`. При зает локален порт освободете го и повторете командата. При окончателно неуспешен Job първо отстранете причината. За нов опит премахнете само неуспешния `job/demo-seed` в учебния namespace и стартирайте отново.
+| Symptom | Action |
+| --- | --- |
+| Pod stuck in `Pending` | Check PVC binding, the default StorageClass and available CPU and memory. |
+| `ErrImageNeverPull` | Load the local image into the cluster nodes or specify a reachable image with `--image`. |
+| Local port already in use | Free the conflicting local port and rerun the launcher. |
+| Incomplete credentials | Restore the original Secrets from a protected copy. MongoDB initializes credentials only on an empty data volume. |
+| Failed seed job | Inspect the job logs and fix the cause. For a terminally failed job, remove only that failed `job/demo-seed` in `municipal-demo` before retrying. |
 
-## Отделен вариант с HTTPS и Ingress
+## Optional manual HTTPS deployment
 
-Този раздел е за ръчно разгръщане с домейн. Командата `npm run k8s:up` не използва този режим.
+This section covers a separate teaching configuration with a domain in namespace `municipal`. The localhost launcher skips this configuration. Use synthetic data only.
 
-Манифестите са за изолиран namespace `municipal`, една реплика на монолита и самостоятелен MongoDB StatefulSet. Ползват се Mailpit и Job за синтетични данни. Не използвайте този комплект за реални граждански данни.
+### Prerequisites
 
-### Предпоставки
+- A default StorageClass for the 5 GiB database and 2 GiB upload volumes, a network plugin enforcing NetworkPolicy and CoreDNS labeled `k8s-app=kube-dns` in `kube-system`. Adjust the DNS egress rule for NodeLocal DNS.
+- Traefik with class `traefik` in namespace `traefik`, HTTPS enforced at the edge, a request limit of about 11 MiB and one trusted proxy. Adjust [network.yaml](network.yaml) if the namespace differs. Block direct access to port 5050. Review IP limits and proxy trust if another proxy is added.
+- Replace `portal.example.org` in [ingress.yaml](ingress.yaml) and [portal.yaml](portal.yaml) with the intended hostname and obtain its TLS certificate.
+- Load `municipal-property-platform:0.1.0` into every node or configure `newName` and `newTag` in [kustomization.yaml](kustomization.yaml). Match the image architecture to the nodes. Use a new tag for each release. Completed Jobs keep their original template.
 
-- Работещ StorageClass по подразбиране за RWO томовете от 5 GiB и 2 GiB, CNI с NetworkPolicy, CoreDNS с етикет `k8s-app=kube-dns` в `kube-system`. При NodeLocal DNS настройте отделно изходящото правило.
-- Traefik с клас `traefik` в namespace `traefik`, принудителен HTTPS на входа, ограничение на заявките около 11 MiB и точно един доверен proxy. Променете namespace в `network.yaml`, ако е различен. Забранете директния достъп до порт 5050. При допълнителен proxy прегледайте доверените адреси и IP лимитите.
-- Заменете `portal.example.org` в `ingress.yaml` и `portal.yaml` с реално DNS име. Подгответе TLS сертификат за него.
-- Заредете локалния образ `municipal-property-platform:0.1.0` във всички възли или посочете свой registry чрез `newName` и `newTag` в `kustomization.yaml`. Архитектурата на образа трябва да съответства на възлите. При нова версия използвайте нов таг. Завършен Job не се обновява като Deployment.
+### Deploy manually
 
-### Команди от корена на проекта
+From the repository root, build the image, check the rendered manifests with `kubeconform` and verify the selected context.
 
 ```sh
 docker build -t municipal-property-platform:0.1.0 .
@@ -79,7 +100,7 @@ kubectl kustomize deploy | kubeconform -strict -summary -kubernetes-version 1.35
 kubectl config current-context
 ```
 
-Следващите команди променят избрания клъстер. Първо осигурете образа и заменете примерните пътища до сертификата и ключа. Генераторът отказва да презапише съществуваща директория. Пазете тези тайни отделно от изходния код и локалната база.
+**The next commands modify the selected cluster.** Confirm the destination, distribute the image and replace the example certificate paths first. The credential generator refuses to overwrite an existing directory. Protect the generated files separately from the source code and local database.
 
 ```sh
 node scripts/cluster-secrets.js
@@ -95,12 +116,12 @@ kubectl -n municipal rollout status deployment/portal
 kubectl -n municipal port-forward deployment/mailpit 8025:8025
 ```
 
-Отворете тестовата поща през `http://127.0.0.1:8025`. Паролите са в `deploy/.secrets/demo`. Mailpit няма публичен Service за уеб интерфейса. Job получава само URI на приложението и демо паролите. Приложението не получава root паролата. MongoDB създава потребителя `portal` с readWrite само в `municipal` при инициализация на празен том. Смяната на Secret не сменя автоматично съществуваща парола в базата.
+Open [Mailpit](http://127.0.0.1:8025) through the port forward. Demo passwords for this manual deployment are in `deploy/.secrets/demo`. Mailpit has no public web service. The seed job receives the application database URI and demo passwords. The application uses a `portal` user with `readWrite` access to `municipal`. MongoDB retains its existing database passwords when a Kubernetes Secret changes.
 
-## Оперативни граници
+## Operational limits
 
-Startup и liveness проверяват процеса. Readiness проверява и MongoDB. При временно отпаднала база живият процес се изважда от трафика. При първоначално неуспешно свързване процесът излиза и Kubernetes го стартира отново. Схемите използват RBAC на приложението, без нужда от достъп до Kubernetes API от контейнерите.
+Startup and liveness call `/healthz`. Readiness calls `/readyz` and removes the portal from service if MongoDB becomes unavailable. On initial database connection failure the process exits and Kubernetes restarts it. The application enforces its own roles without Kubernetes API access.
 
-`Recreate` избягва едновременен достъп от два процеса до тома за файлове и има пауза при обновяване. Един MongoDB възел не осигурява висока наличност. PVC не е архив. Осигурете защитени съгласувани копия на базата и файловете и отделно съхранение на ключовете. Активирайте криптиране на Secrets при съхранение и ограничете RBAC за четене, exec и port-forward.
+The single portal replica uses `Recreate` to avoid overlapping writes to the upload volume, so upgrades briefly interrupt service. MongoDB runs on one node. Back up the database and uploaded files together, keep keys separately, enable encryption at rest for Secrets and restrict read, exec and port-forward permissions.
 
-За реално внедряване премахнете demo Job, demo Secret и Mailpit. Осигурете проверено създаване на първи администратор, SMTP с TLS и подходящо egress правило, TLS до MongoDB, управление на ключове и възстановяване от архив. Този пример използва HTTP и MongoDB в изолираната мрежа зад TLS входа. За много реплики са нужни споделени лимити и общо файлово хранилище.
+Before handling real municipal records, replace the demo job, demo credentials and Mailpit with an audited administrator setup and TLS-enabled SMTP. Configure SMTP egress, database TLS, key management and tested restore procedures. The example uses plain internal connections behind the TLS entry point. Multiple replicas would also need shared rate limiting and file storage.
