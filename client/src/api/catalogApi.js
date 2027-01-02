@@ -1,6 +1,7 @@
 import { request, url } from './client.js';
 
 export const catalogApi = {
+  statistics: signal => request('/stats', { signal }),
   categories: signal => request('/categories', { signal }),
   createCategory: body => request('/categories', { method: 'POST', body }),
   updateCategory: (id, body) => request('/categories/' + id, { method: 'PATCH', body }),

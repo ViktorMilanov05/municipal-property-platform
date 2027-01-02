@@ -17,6 +17,21 @@ export const userPage = z.strictObject({
   q: z.string().trim().max(80).default('')
 });
 export const sessionId = z.uuidv4();
+const calendarDate = z.iso.date().refine(value => value >= '1000-01-01' && value <= '9998-12-31');
+const terms = z.strictObject({
+  applicationId: z.string().regex(/^[a-f\d]{24}$/i),
+  startDate: calendarDate,
+  amountMinor: z.int().positive().max(Math.floor(Number.MAX_SAFE_INTEGER / 600))
+});
+export const contractInput = z.discriminatedUnion('type', [
+  terms.extend({ type: z.literal('rent'), endDate: calendarDate, firstDueDate: calendarDate }),
+  terms.extend({ type: z.literal('sale') })
+]);
+export const paymentInput = z.strictObject({
+  amountMinor: z.int().positive(),
+  expectedPaidMinor: z.int().nonnegative(),
+  paidOn: calendarDate
+});
 export const applicationInput = z.strictObject({
   property: z.string().regex(/^[a-f\d]{24}$/i),
   type: z.enum(PROPERTY_TYPES),

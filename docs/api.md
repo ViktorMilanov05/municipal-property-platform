@@ -1,6 +1,6 @@
 # Municipal Properties API
 
-[System overview and setup](../README.md) · [Authentication](#accounts-and-sessions) · [Users](#users) · [Categories](#categories) · [Properties](#properties) · [Favourites and applications](#favourites-and-applications) · [Health checks](#health-checks) · [Errors](#errors) · [Rate limits](#rate-limits)
+[System overview and setup](../README.md) · [Authentication](#accounts-and-sessions) · [Users](#users) · [Categories](#categories) · [Properties](#properties) · [Favourites and applications](#favourites-and-applications) · [Contracts and payments](#contracts-and-payments) · [Statistics](#statistics) · [Health checks](#health-checks) · [Errors](#errors) · [Rate limits](#rate-limits)
 
 The Express server hosts the React app and API on the same origin. Use `http://127.0.0.1:15050` with local Kubernetes or `http://127.0.0.1:5050` with Docker Compose. The tables include the full path of each endpoint. Replace parameters such as `:id` with actual values.
 
@@ -225,6 +225,87 @@ An application contains `_id`, `type`, `message`, `status`, `property`, `documen
 - An application holds up to five PDFs of 10 MiB each. Later uploads return `409`.
 
 **For the review module:** add staff routes to [applications.js](../server/src/routes/applications.js) below `/mine`. With every decision, set `status` and append `{ status, officer, note }` to `history`.
+
+## Contracts and payments
+
+Staff includes administrators. Money fields ending in `Minor` contain integer euro cents. Calendar dates use `YYYY-MM-DD` and the portal uses Sofia time for today's date.
+
+| Method and path | Access | Result |
+| --- | --- | --- |
+| `GET /api/contracts/eligible` | Staff | Approved applications with verified applicants and matching reserved EUR properties. |
+| `POST /api/contracts/preview` | Staff | Calculates installments from the proposed terms without saving. |
+| `POST /api/contracts` | Staff | Checks eligibility and returns the signed contract with `201` and `notificationSent`. |
+| `GET /api/contracts` | Staff | Contract summaries, newest first. |
+| `GET /api/contracts/mine` | Citizen | Contract summaries for the authenticated citizen. |
+| `GET /api/contracts/:id` | Owner or staff | Summary plus payments and receipt history. A missing or foreign contract returns `404`. |
+| `PATCH /api/contracts/:id/payments/:paymentId` | Staff | Records money already received against one installment and returns the updated contract. |
+
+The review module can link to `/staff/contracts/new?applicationId=<id>` after approving the application and reserving the property as `in_procedure`. Treat approval as final. The server reads ownership from the application and requires the same type on the property. The contract, installments and property status are saved in one versioned property update. Catalog responses exclude contracts. A second signing attempt returns `409`. The mail service runs after saving, and a delivery failure sets `notificationSent` to false.
+
+Use the same JSON for preview and creation. A rental with three €100 installments looks like this.
+
+```json
+{
+  "applicationId": "a00000000000000000000001",
+  "type": "rent",
+  "startDate": "2027-01-01",
+  "endDate": "2027-03-31",
+  "firstDueDate": "2027-01-05",
+  "amountMinor": 10000
+}
+```
+
+The first payment falls in the first rental month. The schedule repeats the original due day through the inclusive end date, using the last day of shorter months, up to 600 installments. Each due date carries the full agreed rent. A sale uses one installment due on the sale date.
+
+```json
+{ "applicationId": "a00000000000000000000002", "type": "sale", "startDate": "2027-01-01", "amountMinor": 1450000 }
+```
+
+Use the contract's `_id` and the selected entry's `payments[]._id` in the PATCH path. Send the last observed `paidMinor` as `expectedPaidMinor`. For example, the first €40 payment against a €100 installment uses this body.
+
+```json
+{ "amountMinor": 4000, "paidOn": "2027-01-05", "expectedPaidMinor": 0 }
+```
+
+The remaining €60 payment would use `expectedPaidMinor: 4000`. Reload after a `409` conflict to check the latest balance. Future receipt dates and overpayments return `400`. Each receipt includes its amount and date. The contract summary shows `outstandingMinor` and the earliest unpaid `nextDueDate`, or null once fully paid.
+
+## Statistics
+
+| Method | Path | Access | Response |
+|---|---|---|---|
+| GET | `/api/stats` | Admin | Property counts by status and listing type, active monthly rent and monthly application totals |
+
+`monthlyRentMinor` sums the agreed monthly rent in cents for leases covering today's date in Sofia, regardless of payment status.
+
+Open `/admin/statistics` as an administrator. The API counts each application once by creation date, regardless of its current status. It returns the previous five calendar months and the current month to date in `Europe/Sofia` time, in chronological order. Months without submissions have a count of zero.
+
+The response includes archived properties in `total` and `byStatus.archived`. The `available` count includes only properties with the `available` status. Listing types use `rent` and `sale`, matching the property model.
+
+```json
+{
+  "properties": {
+    "total": 30,
+    "available": 29,
+    "byStatus": {
+      "available": 29,
+      "in_procedure": 0,
+      "rented": 0,
+      "sold": 0,
+      "archived": 1
+    },
+    "byType": { "rent": 20, "sale": 10 }
+  },
+  "monthlyRentMinor": 0,
+  "applicationsByMonth": [
+    { "month": "2026-08", "count": 4 },
+    { "month": "2026-09", "count": 0 },
+    { "month": "2026-10", "count": 2 },
+    { "month": "2026-11", "count": 6 },
+    { "month": "2026-12", "count": 3 },
+    { "month": "2027-01", "count": 1 }
+  ]
+}
+```
 
 ## Health checks
 

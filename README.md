@@ -2,9 +2,9 @@
 
 Municipal Properties is a teaching project for exploring properties that the City of Sofia offers for rent or sale. Anyone can filter listings by district, area or category, compare prices, see locations on a map and download public documents. Citizens save favourites, apply for a property and follow the decision. Staff maintain the catalog. Administrators also manage user roles.
 
-The demo uses fictional records. Application review, auctions, contracts and payments are planned for later modules.
+The demo uses fictional records. Staff can create contracts from approved applications and record payments. Citizens can check their balances and due dates. Application review and auctions are planned for a later module.
 
-[Quick start](#quick-start) · [Demo accounts](#demo-accounts) · [All 33 endpoints](#http-endpoints) · [API examples and errors](docs/api.md) · [Kubernetes](deploy/README.md) · [Development](#development)
+[Quick start](#quick-start) · [Demo accounts](#demo-accounts) · [All 41 endpoints](#http-endpoints) · [API examples and errors](docs/api.md) · [Kubernetes](deploy/README.md) · [Development](#development)
 
 ## Quick start
 
@@ -43,7 +43,7 @@ docker compose --env-file server/.env --profile web up --build -d --wait
 
 - **Restart** with the last command alone. Stop with `docker compose --env-file server/.env --profile web down`. Adding `-v` deletes the named volumes and their data.
 - **Keep `server/.env` private.** Setup creates it once with random credentials and mode `0600`. Generating new secrets does not update passwords in an existing database.
-- **Seed only a demo database.** The seed creates missing accounts without changing existing roles or passwords. It loads six categories and 30 sample properties, matching older examples by deed number and translating legacy demo values.
+- **Seed only a demo database.** The seed creates missing accounts without changing existing roles or passwords. It loads six categories, 30 sample listings and two reserved garages with approved demo applications.
 
 ## Demo accounts
 
@@ -56,6 +56,15 @@ For Kubernetes, [retrieve the selected password](deploy/README.md#demo-passwords
 | `admin@municipal.test` | `SEED_ADMIN_PASSWORD` | Open **Users**, find a verified account and confirm a role change with your own password. |
 
 To register a new **citizen**, choose **Create an account** and use a fictional email address. Open the latest message in the matching Mailpit inbox, follow the link within 30 minutes and enter the same password. Verification signs you in. Existing verified accounts keep their credentials. Password reset and password changes are outside the current scope.
+
+### Try contracts and payments
+
+1. Sign in as staff and open **Contracts → New contract**. The demo seed provides two approved applications for the demo citizen in Lozenets. Garage 1 is for rent and Garage 2 is for sale.
+2. Select Garage 1. Set the rent to €100, choose the first of a month for the start and first due date, and end on the last day of the third month. **Review schedule** shows three installments totaling €300. Choose **Create contract** and check Mailpit.
+3. Use **Record payment** on the first installment to record €40 already received. The remaining balance is €60 on that installment and €260 on the contract.
+4. Sign in as the demo citizen and open **My contracts**. Check the receipt and remaining balance. An administrator can see the agreed rent in **Statistics** while the lease is active.
+
+Running the seed again preserves signed contracts and payments. Each approved application can be used once.
 
 ## HTTP endpoints
 
@@ -123,6 +132,24 @@ Public reads exclude archived listings. Staff can add `?scope=staff` to any of t
 | `POST /api/applications/:id/documents` | Citizen | Adds a PDF to the caller's own application before review starts. |
 | `GET /api/applications/:id/documents/:documentId` | Applicant or staff | Downloads a private application document. |
 
+### Contracts and payments
+
+| Method and path | Access | What it does |
+| --- | --- | --- |
+| `GET /api/contracts/eligible` | Staff | Lists approved applications for reserved properties. |
+| `POST /api/contracts/preview` | Staff | Calculates the payment schedule. |
+| `POST /api/contracts` | Staff | Creates a contract and updates the property status. |
+| `GET /api/contracts` | Staff | Lists contract summaries. |
+| `GET /api/contracts/mine` | Citizen | Lists the caller's contracts. |
+| `GET /api/contracts/:id` | Owner or staff | Returns the contract, installments and receipts. |
+| `PATCH /api/contracts/:id/payments/:paymentId` | Staff | Records a partial or full payment. |
+
+### Statistics
+
+| Method and path | Access | What it does |
+| --- | --- | --- |
+| `GET /api/stats` | Admin | Shows property totals, monthly rent and six months of application counts on the [Statistics page](docs/api.md#statistics). |
+
 ### Health checks
 
 | Method and path | Access | What it does |
@@ -132,7 +159,7 @@ Public reads exclude archived listings. Staff can add `?scope=staff` to any of t
 
 ## How the system fits together
 
-One Node.js process serves the built React app and Express API on the same origin. MongoDB stores users, sessions, categories, properties, favourites, applications and file metadata. Uploaded files live on a separate volume. Nodemailer sends verification messages to the local Mailpit inbox.
+One Node.js process serves the built React app and Express API on the same origin. MongoDB stores users, sessions, categories, properties, favourites, applications and file metadata. Private contracts and payment schedules are embedded in property records. Uploaded files live on a separate volume. Nodemailer sends verification and contract messages to the local Mailpit inbox.
 
 ```mermaid
 flowchart LR
