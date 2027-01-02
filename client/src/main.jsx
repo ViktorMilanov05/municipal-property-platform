@@ -15,6 +15,8 @@ import Brand from './components/Brand';
 import Users from './pages/Users';
 import Sessions from './pages/Sessions';
 import { Contracts, ContractDetails, NewContract } from './pages/Contracts';
+import { ApplicationQueue, ApplicationReview } from './pages/Applications';
+import { Auctions, AuctionDetails, NewAuction } from './pages/Auctions';
 import { ErrorNotice, Loading } from './components/CatalogFeedback';
 import './catalog.css';
 import './portal.css';
@@ -35,6 +37,8 @@ function Workspace({ user, staff, admin }) {
         {staff && <>
           <NavLink to="/staff/properties">Properties</NavLink>
           <NavLink to="/staff/categories">Categories</NavLink>
+          <NavLink to="/staff/applications">Applications</NavLink>
+          <NavLink to="/staff/auctions">Auctions</NavLink>
           <NavLink to="/staff/contracts">Contracts</NavLink></>}
         {admin && <>
           <NavLink to="/admin/users">Users</NavLink>
@@ -55,6 +59,11 @@ function Workspace({ user, staff, admin }) {
           <Route path="/staff/properties/new" element={<PropertyForm key="new"/>}/>
           <Route path="/staff/properties/:id" element={<PropertyForm/>}/>
           <Route path="/staff/categories" element={<CategoryManagement/>}/>
+          <Route path="/staff/applications" element={<ApplicationQueue/>}/>
+          <Route path="/staff/applications/:id" element={<ApplicationReview/>}/>
+          <Route path="/staff/auctions" element={<Auctions/>}/>
+          <Route path="/staff/auctions/new" element={<NewAuction/>}/>
+          <Route path="/staff/auctions/:id" element={<AuctionDetails/>}/>
           <Route path="/staff/contracts" element={<Contracts staff/>}/>
           <Route path="/staff/contracts/new" element={<NewContract/>}/>
           <Route path="/staff/contracts/:id" element={<ContractDetails staff/>}/>

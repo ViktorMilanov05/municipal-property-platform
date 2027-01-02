@@ -16,6 +16,7 @@ import { createCategoryRouter } from './routes/categories.js';
 import { createPropertyRouter } from './routes/properties.js';
 import { watchlistRouter } from './routes/watchlist.js';
 import { applicationsRouter } from './routes/applications.js';
+import { auctionsRouter } from './routes/auctions.js';
 import { statsRouter } from './routes/stats.js';
 import { contractsRouter } from './routes/contracts.js';
 
@@ -63,6 +64,7 @@ export function createApp(config) {
   app.use('/api/properties', createPropertyRouter(requireStaff, config.UPLOAD_DIR));
   app.use('/api/watchlist', watchlistRouter(sessions));
   app.use('/api/applications', applicationsRouter(sessions, config.UPLOAD_DIR));
+  app.use('/api/auctions', auctionsRouter(sessions));
   app.use('/api/stats', statsRouter(sessions));
   app.use('/api/contracts', contractsRouter(sessions));
   const missing = () => { throw new HttpError(404, 'Route not found.', 'NOT_FOUND'); };

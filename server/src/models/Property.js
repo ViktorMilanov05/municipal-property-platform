@@ -27,6 +27,8 @@ const propertySchema = new mongoose.Schema({
   currency: { type: String, enum: CURRENCIES, default: 'EUR' },
   type: { type: String, enum: PROPERTY_TYPES, required: true },
   status: { type: String, enum: PROPERTY_STATUSES, default: 'available', required: true },
+  // The approved application or auction that moved the property to in_procedure.
+  reservedFor: { type: mongoose.Schema.Types.ObjectId, select: false },
   actNumber: { type: String, required: true, trim: true, maxlength: 100 },
   description: { type: String, trim: true, maxlength: 3000, default: '' },
   photos: { type: [fileSchema], default: [] },

@@ -2,9 +2,9 @@
 
 Municipal Properties is a teaching project for exploring properties that the City of Sofia offers for rent or sale. Anyone can filter listings by district, area or category, compare prices, see locations on a map and download public documents. Citizens save favourites, apply for a property and follow the decision. Staff maintain the catalog. Administrators also manage user roles.
 
-The demo uses fictional records. Staff can create contracts from approved applications and record payments. Citizens can check their balances and due dates. Application review and auctions are planned for a later module.
+The demo uses fictional records. Staff can create contracts from approved applications and record payments. Citizens can check their balances and due dates. Staff review applications and approve them directly or through an auction.
 
-[Quick start](#quick-start) · [Demo accounts](#demo-accounts) · [All 41 endpoints](#http-endpoints) · [API examples and errors](docs/api.md) · [Kubernetes](deploy/README.md) · [Development](#development)
+[Quick start](#quick-start) · [Demo accounts](#demo-accounts) · [All 48 endpoints](#http-endpoints) · [API examples and errors](docs/api.md) · [Kubernetes](deploy/README.md) · [Development](#development)
 
 ## Quick start
 
@@ -131,6 +131,18 @@ Public reads exclude archived listings. Staff can add `?scope=staff` to any of t
 | `GET /api/applications/mine` | Citizen | Lists the caller's applications with status, history and documents. |
 | `POST /api/applications/:id/documents` | Citizen | Adds a PDF to the caller's own application before review starts. |
 | `GET /api/applications/:id/documents/:documentId` | Applicant or staff | Downloads a private application document. |
+| `GET /api/applications` | Staff | Lists applications with status, type and property filters. |
+| `GET /api/applications/:id` | Staff | Returns the applicant, documents and history with officers. |
+| `PATCH /api/applications/:id/status` | Staff | Starts a review, approves or rejects. |
+
+### Auctions
+
+| Method and path | Access | What it does |
+| --- | --- | --- |
+| `POST /api/auctions` | Staff | Opens an auction for two or more applications under review. |
+| `GET /api/auctions` | Staff | Lists auctions, newest first. |
+| `GET /api/auctions/:id` | Staff | Returns one auction with its participants. |
+| `PATCH /api/auctions/:id/winner` | Staff | Records the winner after the deadline. |
 
 ### Contracts and payments
 
@@ -171,7 +183,7 @@ flowchart LR
   Browser -->|Map tiles| Tiles["OpenStreetMap"]
 ```
 
-The first team module covers accounts, authorization, navigation, shared API and email services, and deployment. The second provides the property catalog and map. The third adds the home page, property page, favourites and application submission. The [Bulgarian handoff PDF](docs/project-bg.pdf) and [editable source](docs/project-bg.html) include project diagrams and the wider team plan.
+The first team module covers accounts, authorization, navigation, shared API and email services, and deployment. The second provides the property catalog and map. The third adds the home page, property page, favourites and application submission. The fourth adds [application review and auctions](docs/review-bg.md). The [Bulgarian handoff PDF](docs/project-bg.pdf) and [editable source](docs/project-bg.html) include project diagrams and the wider team plan.
 
 | Source | Responsibility |
 | --- | --- |
