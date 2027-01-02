@@ -1,14 +1,15 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import PropertyFilters from '../components/PropertyFilters';
 import PropertyMap from '../components/PropertyMap';
+import PropertyInfo from '../components/PropertyInfo';
 import { usePropertyList } from '../components/usePropertyList';
 import { ErrorNotice, Loading, Pagination, Status } from '../components/CatalogFeedback';
 import { priceLabel, TYPE_LABELS } from '../components/catalogLabels';
-import { assetUrl, downloadFile } from '../api/catalogApi';
+import { assetUrl } from '../api/catalogApi';
 
 function Details({ property, onClose }) {
   const panel = useRef(null);
-  const [error, setError] = useState('');
   useLayoutEffect(() => {
     const dialog = panel.current;
     dialog.showModal();
@@ -21,22 +22,8 @@ function Details({ property, onClose }) {
         <button type="button" className="secondary" onClick={onClose}>Close</button>
       </header>
       <h2 id="property-name">{property.title}</h2>
-      <p>{property.address}</p>
-      <dl>
-        <div><dt>{property.type === 'rent' ? 'Rent' : 'Sale price'}</dt><dd>{priceLabel(property)}</dd></div>
-        <div><dt>Area</dt><dd>{property.area} m²</dd></div>
-        <div><dt>Category</dt><dd>{property.category?.name}</dd></div>
-        <div><dt>Deed number</dt><dd>{property.actNumber}</dd></div>
-      </dl>
-      <p>{property.description}</p>
-      {property.photos.map(file => <img src={assetUrl(file)} alt={file.name} key={file._id}/>)}
-      {!!property.documents.length && <><h3>Public documents</h3>
-        <ErrorNotice error={error}/>
-        <ul className="file-list">{property.documents.map(file => <li key={file._id}>
-          <button className="text-button" onClick={() => downloadFile(property._id, file).catch(e => setError(e.message))}>
-            ↓ {file.name}
-          </button>
-        </li>)}</ul></>}
+      <PropertyInfo property={property}/>
+      <Link className="button" to={'/properties/' + property._id}>Open full page</Link>
     </article>
   </dialog>;
 }

@@ -1,5 +1,5 @@
-import { STATUS_LABELS } from './catalogLabels';
-export function Status({ value }) { return <span className={'status status-' + value}>{STATUS_LABELS[value] || value}</span>; }
+import { APPLICATION_LABELS, STATUS_LABELS } from './catalogLabels';
+export function Status({ value }) { return <span className={'status status-' + value}>{STATUS_LABELS[value] || APPLICATION_LABELS[value] || value}</span>; }
 export function ErrorNotice({ error }) { return error ? <div className="notice error" role="alert">{error}</div> : null; }
 export function Loading() { return <p className="empty" role="status">Loading…</p>; }
 export function Pagination({ page, totalPages, onChange }) { return <div className="pagination">

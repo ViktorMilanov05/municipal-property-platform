@@ -1,6 +1,6 @@
 # Municipal Properties API
 
-[System overview and setup](../README.md) · [Authentication](#accounts-and-sessions) · [Users](#users) · [Categories](#categories) · [Properties](#properties) · [Health checks](#health-checks) · [Errors](#errors) · [Rate limits](#rate-limits)
+[System overview and setup](../README.md) · [Authentication](#accounts-and-sessions) · [Users](#users) · [Categories](#categories) · [Properties](#properties) · [Favourites and applications](#favourites-and-applications) · [Health checks](#health-checks) · [Errors](#errors) · [Rate limits](#rate-limits)
 
 The Express server hosts the React app and API on the same origin. Use `http://127.0.0.1:15050` with local Kubernetes or `http://127.0.0.1:5050` with Docker Compose. The tables include the full path of each endpoint. Replace parameters such as `:id` with actual values.
 
@@ -16,7 +16,7 @@ The Express server hosts the React app and API on the same origin. Use `http://1
 
 The server checks any supplied `Origin` against `CLIENT_ORIGIN`, including scheme and port. The browser client uses same-origin credentials. Non-browser clients can omit `Origin` and should keep a private cookie jar. A write header alone grants no account privileges.
 
-User, category, property and file IDs are 24-character hexadecimal MongoDB ObjectIds. A session ID is a UUID v4. User profiles use `id`, while catalog objects use `_id`. Successful `202` and `204` responses have an empty body.
+User, category, property, application and file IDs are 24-character hexadecimal MongoDB ObjectIds. A session ID is a UUID v4. User profiles use `id`, while catalog objects use `_id`. Successful `202` and `204` responses have an empty body.
 
 ## Sign in and read your profile
 
@@ -199,9 +199,32 @@ Responses include `_id`, `status`, `createdAt`, `updatedAt`, `photos` and `docum
 
 ### File visibility and limits
 
-**Anyone who can view a listing can read its files.** Use only public material. Private application documents require a separate endpoint with ownership or explicit staff authorization.
+**Anyone who can view a listing can read its files.** Use only public material. Private documents belong to an [application](#favourites-and-applications).
 
 Upload one file per request with no extra form fields. The limit is 10 MiB per file, with up to 20 photos and 20 PDFs per property. The server checks MIME type and file signature and stores each file under a generated name outside the static directory. It does not scan for malware. Oversized files return `413`, unsupported types return `415` and a full collection or conflicting change can return `409`.
+
+## Favourites and applications
+
+These endpoints require a bearer JWT. All except the document download are for `citizen` accounts only. Ownership comes from the JWT, never from the request body.
+
+| Method and path | Access and input | Success and effect |
+| --- | --- | --- |
+| `GET /api/watchlist` | Citizen | `200`. Returns an array of property objects, most recently saved first. Archived properties are left out. |
+| `POST /api/watchlist/:propertyId` | Citizen. Property ID | `204`. Saves the property. Repeating it is a no-op. |
+| `DELETE /api/watchlist/:propertyId` | Citizen. Property ID | `204`. Removes the property. Also succeeds when it was not saved. |
+| `POST /api/applications` | Citizen. JSON `property`, `type` and `message` | `201`. Creates a `submitted` application with its first history entry. |
+| `GET /api/applications/mine` | Citizen | `200`. Returns an array of the caller's applications, newest first. |
+| `POST /api/applications/:id/documents` | Citizen who owns the application. Multipart `file` with a PDF | `201`. Adds the document and returns the application. Allowed only while `submitted`. |
+| `GET /api/applications/:id/documents/:documentId` | The applicant, staff or admin | `200`. Downloads the PDF. A missing application and another person's both return `404`. |
+
+An application contains `_id`, `type`, `message`, `status`, `property`, `documents`, `history`, `createdAt` and `updatedAt`. Each history entry has `status`, `date` and `note`. The citizen sees the note but not the officer.
+
+- `type` is `rent` or `sale` and must match the listing. A mismatch returns `400 TYPE_MISMATCH`. `message` holds 1–2,000 characters.
+- A property that is not `available` returns `409 PROPERTY_UNAVAILABLE`.
+- A second active application for the same property returns `409 ALREADY_APPLIED`. A partial unique index enforces this for `submitted`, `under_review` and `auction`.
+- An application holds up to five PDFs of 10 MiB each. Later uploads return `409`.
+
+**For the review module:** add staff routes to [applications.js](../server/src/routes/applications.js) below `/mine`. With every decision, set `status` and append `{ status, officer, note }` to `history`.
 
 ## Health checks
 
@@ -243,6 +266,8 @@ Each Express process keeps its own counters. The API-wide limit applies in addit
 | Registration | 10 per IP and 3 per normalized email every 15 minutes |
 | Verification | 12 per IP and 5 per token every 15 minutes |
 | Refresh | 30 per minute per IP |
+| Applications | 20 per citizen every 15 minutes |
+| Application documents | 30 uploads per citizen every 15 minutes |
 | Role changes | 5 failed attempts per acting administrator every 15 minutes |
 
 Counters reset on restart. Users sharing an address can affect one another. Keep `TRUST_PROXY_HOPS=0` for direct connections. A value of `1` assumes one trusted, isolated proxy that controls `X-Forwarded-For`. Multiple replicas need shared counters and a limit at the network edge.
@@ -253,7 +278,7 @@ Mount routers in [app.js](../server/src/app.js) before the API fallback. Use `al
 
 Use `request` from the [shared client](../client/src/api/client.js). Its paths start after `/api`, for example `request('/users/' + id)`.
 
-Future application modules can use the [shared mail service](../server/src/services/mail.js) after saving a decision. Read the recipient from the verified profile.
+The application review module can use the [shared mail service](../server/src/services/mail.js) after saving a decision. Read the recipient from the verified profile.
 
 ```js
 await req.app.locals.sendMail({

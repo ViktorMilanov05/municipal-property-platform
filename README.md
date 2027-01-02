@@ -1,10 +1,10 @@
 # Municipal Properties
 
-Municipal Properties is a teaching project for exploring properties that the City of Sofia offers for rent or sale. Anyone can filter listings by district, area or category, compare prices, see locations on a map and download public documents. Staff maintain the catalog. Administrators also manage user roles.
+Municipal Properties is a teaching project for exploring properties that the City of Sofia offers for rent or sale. Anyone can filter listings by district, area or category, compare prices, see locations on a map and download public documents. Citizens save favourites, apply for a property and follow the decision. Staff maintain the catalog. Administrators also manage user roles.
 
-The demo uses fictional records. Applications, auctions, contracts and payments are planned for later modules.
+The demo uses fictional records. Application review, auctions, contracts and payments are planned for later modules.
 
-[Quick start](#quick-start) · [Demo accounts](#demo-accounts) · [All 26 endpoints](#http-endpoints) · [API examples and errors](docs/api.md) · [Kubernetes](deploy/README.md) · [Development](#development)
+[Quick start](#quick-start) · [Demo accounts](#demo-accounts) · [All 33 endpoints](#http-endpoints) · [API examples and errors](docs/api.md) · [Kubernetes](deploy/README.md) · [Development](#development)
 
 ## Quick start
 
@@ -51,7 +51,7 @@ For Kubernetes, [retrieve the selected password](deploy/README.md#demo-passwords
 
 | Account | Password key | What to try |
 | --- | --- | --- |
-| `citizen@municipal.test` | `SEED_CITIZEN_PASSWORD` | Open **Active sessions** and sign out another browser. |
+| `citizen@municipal.test` | `SEED_CITIZEN_PASSWORD` | Save a property, apply with a PDF and open **My applications**. Open **Active sessions** and sign out another browser. |
 | `staff@municipal.test` | `SEED_STAFF_PASSWORD` | Add a listing, upload a photo or edit a category. |
 | `admin@municipal.test` | `SEED_ADMIN_PASSWORD` | Open **Users**, find a verified account and confirm a role change with your own password. |
 
@@ -109,6 +109,20 @@ Public reads exclude archived listings. Staff can add `?scope=staff` to any of t
 | `POST /api/properties/:id/documents` | Staff | Adds one public PDF to an available listing. |
 | `GET /api/properties/:id/files/:fileId` | Public | Serves a photo inline or downloads a PDF for a visible listing. |
 
+### Favourites and applications
+
+**Citizen** excludes staff and administrators. Application documents are private to the applicant and staff.
+
+| Method and path | Access | What it does |
+| --- | --- | --- |
+| `GET /api/watchlist` | Citizen | Lists the caller's saved properties, without archived ones. |
+| `POST /api/watchlist/:propertyId` | Citizen | Saves a property. Repeating it changes nothing. |
+| `DELETE /api/watchlist/:propertyId` | Citizen | Removes a saved property. |
+| `POST /api/applications` | Citizen | Applies for an available property. |
+| `GET /api/applications/mine` | Citizen | Lists the caller's applications with status, history and documents. |
+| `POST /api/applications/:id/documents` | Citizen | Adds a PDF to the caller's own application before review starts. |
+| `GET /api/applications/:id/documents/:documentId` | Applicant or staff | Downloads a private application document. |
+
 ### Health checks
 
 | Method and path | Access | What it does |
@@ -118,7 +132,7 @@ Public reads exclude archived listings. Staff can add `?scope=staff` to any of t
 
 ## How the system fits together
 
-One Node.js process serves the built React app and Express API on the same origin. MongoDB stores users, sessions, categories, properties and file metadata. Uploaded files live on a separate volume. Nodemailer sends verification messages to the local Mailpit inbox.
+One Node.js process serves the built React app and Express API on the same origin. MongoDB stores users, sessions, categories, properties, favourites, applications and file metadata. Uploaded files live on a separate volume. Nodemailer sends verification messages to the local Mailpit inbox.
 
 ```mermaid
 flowchart LR
@@ -130,7 +144,7 @@ flowchart LR
   Browser -->|Map tiles| Tiles["OpenStreetMap"]
 ```
 
-The first team module covers accounts, authorization, navigation, shared API and email services, and deployment. The second provides the property catalog and map. The [Bulgarian handoff PDF](docs/project-bg.pdf) and [editable source](docs/project-bg.html) include project diagrams and the wider team plan.
+The first team module covers accounts, authorization, navigation, shared API and email services, and deployment. The second provides the property catalog and map. The third adds the home page, property page, favourites and application submission. The [Bulgarian handoff PDF](docs/project-bg.pdf) and [editable source](docs/project-bg.html) include project diagrams and the wider team plan.
 
 | Source | Responsibility |
 | --- | --- |

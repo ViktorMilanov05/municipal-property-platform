@@ -1,11 +1,15 @@
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Navigate, NavLink, Route, Routes, Link } from 'react-router-dom';
+import { BrowserRouter, Navigate, NavLink, Route, Routes, Link, useLocation } from 'react-router-dom';
 import { subscribe, currentUser, restore, signOut } from './api/client';
 import PropertyList from './pages/PropertyList';
 import PropertyForm from './pages/PropertyForm';
 import CategoryManagement from './pages/CategoryManagement';
 import DemoPublicCatalog from './pages/DemoPublicCatalog';
+import Home from './pages/Home';
+import PropertyDetails from './pages/PropertyDetails';
+import Favourites from './pages/Favourites';
+import MyApplications from './pages/MyApplications';
 import Access from './pages/Access';
 import Brand from './components/Brand';
 import Users from './pages/Users';
@@ -21,6 +25,9 @@ function Workspace({ user, staff, admin }) {
       <Brand/>
       {user && <nav aria-label="Navigation">
         <NavLink to="/catalog">Catalog</NavLink>
+        {user.role === 'citizen' && <>
+          <NavLink to="/favourites">Favourites</NavLink>
+          <NavLink to="/applications"><span>My applications</span><span>Applications</span></NavLink></>}
         {staff && <>
           <NavLink to="/staff/properties">Properties</NavLink>
           <NavLink to="/staff/categories">Categories</NavLink></>}
@@ -42,7 +49,13 @@ function Workspace({ user, staff, admin }) {
           <Route path="/staff/categories" element={<CategoryManagement/>}/>
         </>}
         {admin && <Route path="/admin/users" element={<Users user={user}/>}/>}
+        {user?.role === 'citizen' && <>
+          <Route path="/favourites" element={<Favourites/>}/>
+          <Route path="/applications" element={<MyApplications/>}/>
+        </>}
         {user && <Route path="/sessions" element={<Sessions/>}/>}
+        <Route path="/" element={<Home/>}/>
+        <Route path="/properties/:id" element={<PropertyDetails user={user}/>}/>
         <Route path="/catalog" element={<DemoPublicCatalog/>}/>
         <Route path="*" element={<Navigate to={user ? '/catalog' : '/login'} replace/>}/>
       </Routes>
@@ -52,6 +65,7 @@ function Workspace({ user, staff, admin }) {
 
 function App() {
   const user = useSyncExternalStore(subscribe, currentUser);
+  const { state } = useLocation();
   const [loading, setLoading] = useState(true);
   useEffect(() => {
     restore().catch(() => {}).finally(() => setLoading(false));
@@ -61,9 +75,9 @@ function App() {
   const staff = admin || user?.role === 'staff';
   const home = admin ? '/admin/users' : staff ? '/staff/properties' : '/catalog';
   return <Routes>
-    <Route path="/" element={<Navigate to={user ? home : '/login'} replace/>}/>
+    {staff && <Route path="/" element={<Navigate to={home} replace/>}/>}
     {['login', 'register', 'verify'].map(mode =>
-      <Route path={'/' + mode} key={mode} element={user ? <Navigate to={home} replace/> : <Access mode={mode}/>}/>)}
+      <Route path={'/' + mode} key={mode} element={user ? <Navigate to={state?.from ?? home} replace/> : <Access mode={mode}/>}/>)}
     <Route path="*" element={<Workspace key={user?.id} user={user} staff={staff} admin={admin}/>}/>
   </Routes>;
 }

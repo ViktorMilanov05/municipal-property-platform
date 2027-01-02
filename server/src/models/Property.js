@@ -4,7 +4,7 @@ export const PROPERTY_TYPES = ['rent', 'sale'];
 export const PROPERTY_STATUSES = ['available', 'in_procedure', 'rented', 'sold', 'archived'];
 export const CURRENCIES = ['EUR'];
 
-const fileSchema = new mongoose.Schema({
+export const fileSchema = new mongoose.Schema({
   name: { type: String, required: true },
   mimeType: { type: String, required: true },
   size: { type: Number, required: true, min: 1 },

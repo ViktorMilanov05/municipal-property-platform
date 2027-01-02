@@ -1,6 +1,5 @@
 import { Router } from 'express';
-import multer from 'multer';
-import { createFileStorage } from '../services/fileStorage.js';
+import { createFileStorage, receiveFile, sendStoredFile } from '../services/fileStorage.js';
 import Property from '../models/Property.js';
 import Category from '../models/Category.js';
 import { HttpError, requireId, validateProperty, buildPropertyQuery } from '../services/catalogValidation.js';
@@ -18,7 +17,7 @@ function fileDto(file, propertyId) {
     url: `/api/properties/${propertyId}/files/${file._id}`
   };
 }
-function propertyDto(p) {
+export function propertyDto(p) {
   const id = String(p._id);
   return {
     _id: id, title: p.title, address: p.address, district: p.district,
@@ -104,21 +103,13 @@ function getPropertyFile(storage) {
     if (!property) throw notFound();
     const file = property.photos.id(fileId) ?? property.documents.id(fileId);
     if (!file) throw new HttpError(404, 'File not found.', 'NOT_FOUND');
-    res.set('X-Content-Type-Options', 'nosniff');
-    res.set('Cache-Control', 'private, no-store');
-    if (file.mimeType === 'application/pdf') res.attachment(file.name);
-    else res.set('Content-Disposition', 'inline');
-    res.type(file.mimeType);
-    res.sendFile(storage.resolve(file.storageKey), error => {
-      if (error) next(error.code === 'ENOENT' || error.status === 404 ? new HttpError(404, 'File not found.', 'NOT_FOUND') : error);
-    });
+    sendStoredFile(storage, file, res, next);
   };
 }
 
 export function createPropertyRouter(requireStaff = (req, res, next) => next(new HttpError(401, 'Authentication is required.')), uploadDir = 'uploads') {
   const router = Router();
   const storage = createFileStorage(uploadDir);
-  const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 0, parts: 1 } }).single('file');
 
   function scope(req, res, next) {
     if (req.query.scope === undefined || req.query.scope === 'public') return next();
@@ -133,8 +124,8 @@ export function createPropertyRouter(requireStaff = (req, res, next) => next(new
   router.get('/', scope, listProperties);
   router.post('/', requireStaff, createProperty);
   router.get('/:id/files/:fileId', scope, getPropertyFile(storage));
-  router.post('/:id/photos', requireStaff, upload, uploadPropertyFile(storage, 'photos'));
-  router.post('/:id/documents', requireStaff, upload, uploadPropertyFile(storage, 'documents'));
+  router.post('/:id/photos', requireStaff, receiveFile, uploadPropertyFile(storage, 'photos'));
+  router.post('/:id/documents', requireStaff, receiveFile, uploadPropertyFile(storage, 'documents'));
   router.get('/:id', scope, getProperty);
   router.patch('/:id', requireStaff, updateProperty);
   router.delete('/:id', requireStaff, archiveProperty);

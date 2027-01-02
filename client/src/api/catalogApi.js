@@ -21,11 +21,13 @@ export function assetUrl(file) {
   return url(file.url.replace(/^\/api/, ''));
 }
 export async function downloadFile(propertyId, file, staff = false) {
-  const blob = await catalogApi.download(propertyId, file._id, staff);
+  saveBlob(await catalogApi.download(propertyId, file._id, staff), file.name);
+}
+export function saveBlob(blob, name) {
   const objectUrl = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = objectUrl;
-  anchor.download = file.name;
+  anchor.download = name;
   anchor.click();
   setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
 }
